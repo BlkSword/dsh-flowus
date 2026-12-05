@@ -54,7 +54,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          tarball="$(cd dist && ls ./*.tgz | head -n1)"
+          # `ls ` without a `./` prefix: the name is interpolated into install
+          # commands, and `file:././x.tgz` is not what a reader should be told.
+          tarball="$(cd dist && ls *.tgz | head -n1)"
           {
             cat release-notes.md
             printf '\n## 安装\n\n'
