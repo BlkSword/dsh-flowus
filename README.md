@@ -28,6 +28,8 @@ DSH 内置的 `@deepseek-ai/dsh-mcp-client` 支持 `stdio` 与 `streamable-http`
 
 ### 从 npm 安装
 
+> npm 上的版本可能滞后于 git 标签（发布需要人工完成 2FA 批准）。若目标版本尚未上架，请用下面的 GitHub 安装路径或 Release 附带的 tarball。
+
 ```powershell
 dsh plugin --profile web add @blksword/dsh-flowus@latest
 ```
@@ -267,14 +269,40 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
 
 ## 发布
 
-```powershell
-npm login                      # 每台机器执行一次；@blksword scope 须属于该账号
-npm publish --access public    # prepublishOnly 会先执行离线测试
-npm view @blksword/dsh-flowus version
+npm 现在把发布拆成「暂存 + 人工批准」两步。启用 2FA 的账号上直接 `npm publish` 会失败：
 
-# 对发布产物执行端到端校验
+```
+npm error 403 Two-factor authentication or granular access token with bypass 2fa enabled is required to publish packages.
+```
+
+正确流程（需要 npm ≥ 12；本机是 11.x 时用 `npx npm@12`）：
+
+```powershell
+npm run check                                                       # 类型检查 + 离线套件
+npx npm@12 stage publish --registry https://registry.npmjs.org       # 上传到暂存区
+npx npm@12 stage list    --registry https://registry.npmjs.org       # 取 stage id
+```
+
+批准这一步必须由**带 2FA 的维护者会话**完成，CLI 在无法完成 WebAuthn 的终端里一律返回 404：
+
+- 网页：npmjs.com → 头像菜单 → **Staged Packages** → Approve → 按提示验证；
+- 命令行（验证器 App 用户）：`npx npm@12 stage approve <stage-id> --otp=<6位码> --registry https://registry.npmjs.org`。
+
+批准后 `latest` 立即指向该版本：
+
+```powershell
+npm view @blksword/dsh-flowus version --registry https://registry.npmjs.org
 dsh plugin --profile web remove @blksword/dsh-flowus
 dsh plugin --profile web add @blksword/dsh-flowus@latest
+```
+
+### 不经过 npm 的发布
+
+推送 `v*` 标签即可发布 GitHub Release（见 [.github/workflows/release.yml](.github/workflows/release.yml)）：正文取自 CHANGELOG，附件是打包好的 tarball，安装说明会按注册表是否已有该版本自动选择 GitHub / tarball / npm 三种写法。因此 npm 暂时发布不了时，Release 依然可用：
+
+```powershell
+git push origin main
+git push origin v0.2.0
 ```
 
 `dsh plugin add` 是唯一受支持的安装路径：加载器从 profile 的 `node_modules` 解析该包，客户端半由包内 `exports["./client"]` 提供。

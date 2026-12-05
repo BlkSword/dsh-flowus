@@ -4,6 +4,12 @@
 # the installation block. CHANGELOG.md is the single source of truth for the
 # notes, so a release cannot drift from it; re-pushing a tag updates the release
 # in place instead of failing.
+#
+# The install block no longer assumes npm. npm now gates publishing behind an
+# interactive 2FA approval (staged publishing), so a tag can be ready before the
+# registry serves the version; the GitHub tag and the attached tarball install
+# without it, and the npm line is added only once the registry actually has the
+# version.
 name: release
 
 on:
@@ -20,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract this tag's notes from CHANGELOG.md and append the install block
+      - name: Extract this tag's notes from CHANGELOG.md
         shell: bash
         run: |
           set -euo pipefail
@@ -34,17 +40,44 @@ jobs:
             echo "CHANGELOG.md has no '## ${version}' section" >&2
             exit 1
           fi
+
+      - name: Pack the installable tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          npm pack --pack-destination dist
+          ls -l dist
+
+      - name: Build a release body whose install block matches reality
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          tarball="$(cd dist && ls ./*.tgz | head -n1)"
           {
             cat release-notes.md
             printf '\n## 安装\n\n'
-            printf '```powershell\ndsh plugin --profile web add @blksword/dsh-flowus@%s\n```\n\n' "$version"
+            printf '### 从 GitHub 安装（不依赖 npm 发布）\n\n'
+            printf '```powershell\ndsh plugin --profile web add github:BlkSword/dsh-flowus#%s\n```\n\n' "$GITHUB_REF_NAME"
+            printf '### 从本 Release 附带的 tarball 安装（离线或内网）\n\n'
+            printf '将 `%s` 下载到 profile 目录，再以相对路径安装——Windows 上绝对 `file:` 路径会被 pnpm 误解析：\n\n' "$tarball"
+            printf '```powershell\ncd "$env:USERPROFILE\\.dsh\\profiles\\web"\ndsh plugin --profile web add "file:./%s"\n```\n\n' "$tarball"
+            if npm view "@blksword/dsh-flowus@${version}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+              printf '### 从 npm 安装\n\n'
+              printf '```powershell\ndsh plugin --profile web add @blksword/dsh-flowus@%s\n```\n\n' "$version"
+            else
+              printf '> `@blksword/dsh-flowus@%s` 尚未发布到 npm。上面的两条路径可直接使用；该版本上架后，本段会自动替换成 npm 安装命令。\n\n' "$version"
+            fi
             printf '安装后需重启 `dsh web` 并刷新浏览器页面（客户端入口图在进程启动时组装）。授权凭据保存在 `<DSH_HOME>/flowus/oauth.json`。\n'
           } > release-body.md
+          cat release-body.md
 
       - name: Create or update the release
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ github.ref_name }}
           body_path: release-body.md
+          files: dist/*.tgz
           draft: false
           prerelease: false

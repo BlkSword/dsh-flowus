@@ -28,6 +28,8 @@ The DSH package `@deepseek-ai/dsh-mcp-client` supports `stdio` and `streamable-h
 
 ### From npm
 
+> The npm version can lag the git tags, because a release needs a human 2FA approval. If the version you want is not on npm yet, use the GitHub installation path below or the tarball attached to the release.
+
 ```powershell
 dsh plugin --profile web add @blksword/dsh-flowus@latest
 ```
@@ -268,14 +270,40 @@ The suite resolves `@deepseek-ai/*` through the `node_modules\@deepseek-ai` junc
 
 ## Releasing
 
-```powershell
-npm login                      # once per machine; the @blksword scope must belong to the account
-npm publish --access public    # prepublishOnly runs the offline suite first
-npm view @blksword/dsh-flowus version
+npm now splits publishing into "stage, then approve". On an account with 2FA enabled, a plain `npm publish` fails:
 
-# End-to-end check of the published artifact
+```
+npm error 403 Two-factor authentication or granular access token with bypass 2fa enabled is required to publish packages.
+```
+
+The working flow (npm ≥ 12; use `npx npm@12` when the local CLI is 11.x):
+
+```powershell
+npm run check                                                       # typecheck + offline suite
+npx npm@12 stage publish --registry https://registry.npmjs.org       # upload to the staging area
+npx npm@12 stage list    --registry https://registry.npmjs.org       # read the stage id
+```
+
+Approval must be performed by a **maintainer session with 2FA**; a CLI that cannot complete a WebAuthn ceremony always receives a 404:
+
+- Web: npmjs.com → avatar menu → **Staged Packages** → Approve → complete the verification;
+- CLI (authenticator-app users): `npx npm@12 stage approve <stage-id> --otp=<six digits> --registry https://registry.npmjs.org`.
+
+Once approved, `latest` moves to that version immediately:
+
+```powershell
+npm view @blksword/dsh-flowus version --registry https://registry.npmjs.org
 dsh plugin --profile web remove @blksword/dsh-flowus
 dsh plugin --profile web add @blksword/dsh-flowus@latest
+```
+
+### Publishing without npm
+
+Pushing a `v*` tag publishes the GitHub release (see [.github/workflows/release.yml](.github/workflows/release.yml)): the body comes from CHANGELOG, the attachment is the packed tarball, and the install block picks the GitHub, tarball or npm form depending on whether the registry already serves the version. A release therefore works while npm publishing is blocked:
+
+```powershell
+git push origin main
+git push origin v0.2.0
 ```
 
 `dsh plugin add` is the only supported installation path: the loader resolves the package from the profile's `node_modules`, and the client half is served from the package's `exports["./client"]`.
