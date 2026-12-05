@@ -1,0 +1,16 @@
+{
+  // The browser half: `lib/client.js` against the shims that stand in for the
+  // shell's frozen module table. Kept as its own program so the ambient
+  // `react` and primitives declarations never compete with a real installation
+  // of those packages inside the main typecheck.
+  "extends": "./jsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "react": ["./types/browser-shims/react.d.ts"],
+      "react/jsx-runtime": ["./types/browser-shims/react-jsx-runtime.d.ts"],
+      "@deepseek-ai/dsh-client-ui-primitives": ["./types/browser-shims/dsh-client-ui-primitives.d.ts"]
+    }
+  },
+  "include": ["lib/client.js", "types/browser-shims/*.d.ts"],
+  "exclude": []
+}

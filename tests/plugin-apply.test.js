@@ -23,6 +23,7 @@ function fakeHarness() {
   const tools = new Map();
   const commands = new Map();
   const sections = [];
+  const skills = new Map();
   ctx.provide('tools', {
     register: (definition) => {
       if (tools.has(definition.name)) throw new Error(`duplicate tool ${definition.name}`);
@@ -44,7 +45,13 @@ function fakeHarness() {
     },
     getSectionOrder: (name) => (name === 'MCP_SERVERS' ? 3100 : 0),
   });
-  return { ctx, tools, commands, sections };
+  ctx.provide('skills', {
+    register: (skill) => {
+      skills.set(skill.name, skill);
+      return () => skills.delete(skill.name);
+    },
+  });
+  return { ctx, tools, commands, sections, skills };
 }
 
 /** @returns {Promise<{ ctx: Context, tools: Map<string, any>, commands: Map<string, any>, sections: any[], statePath: string }>} */
@@ -81,7 +88,11 @@ test('the config schema applies defaults and rejects invalid values', () => {
   assert.equal(defaults.maxResultChars, 32_000);
   assert.equal(defaults.deferToolLoading, false);
   assert.equal(defaults.maxInstructionChars, 32_000);
+  assert.equal(defaults.maxTools, 128);
+  assert.deepEqual(defaults.disabledTools, []);
+  assert.equal(defaults.publishSkill, true);
   assert.throws(() => plugin.Config({ serverName: 'not a namespace' }));
+  assert.throws(() => plugin.Config({ disabledTools: 'flowus_delete_page' }));
   assert.throws(() => plugin.Config({ callbackPort: 70_000 }));
   // RFC 8252 §7.3: the OAuth redirect may only be loopback.
   assert.throws(() => plugin.Config({ callbackHost: '0.0.0.0' }));
@@ -100,6 +111,29 @@ test('apply registers /flowus and a system-prompt section without publishing too
     const text = sections[0].text();
     assert.match(text, /not connected/u);
     assert.match(text, /\/flowus login/u);
+  } finally {
+    await dispose();
+  }
+});
+
+test('the shipped FlowUs skill is registered and released with the plugin', async () => {
+  const { skills, dispose } = await boot();
+  try {
+    assert.ok(skills.has('flowus'), 'the skill is visible to the model');
+    const skill = skills.get('flowus');
+    assert.equal(skill.source, 'bundled');
+    assert.match(skill.description, /FlowUs/u);
+    assert.match(skill.content, /# FlowUs workspace/u);
+  } finally {
+    await dispose();
+  }
+  assert.equal(skills.has('flowus'), false, 'unloading the plugin withdraws the skill');
+});
+
+test('publishSkill: false registers no skill', async () => {
+  const { skills, dispose } = await boot({ publishSkill: false });
+  try {
+    assert.equal(skills.size, 0);
   } finally {
     await dispose();
   }

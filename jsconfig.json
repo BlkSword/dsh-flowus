@@ -4,12 +4,17 @@
   // reads the annotations at all. `strict` stays off because the parameter and
   // value-schema plumbing is intentionally dynamic.
   //
-  // `lib/index.js` (the cordis glue whose Context gains tools/commands/
-  // connection/webServer/systemPrompt through each peer's module augmentation)
-  // and `lib/client.js` (the browser bundle authored against the shell's frozen
-  // module table) are excluded: a checker that cannot load those augmentations
-  // would report noise there, and tests/plugin-real-services.test.js plus
-  // tests/client-bundle.test.js cover both against the real services.
+  // `lib/index.js` is checked here: the service augmentations it relies on are
+  // pulled in by `lib/services.d.ts`, and the missing `z.infer` helper is
+  // replaced by the validated-config description on `apply`.
+  //
+  // `lib/client.js` is the one exclusion: it is a classic browser script
+  // authored against the shell's frozen module table (`react`,
+  // `react/jsx-runtime`, `@deepseek-ai/dsh-client-ui-primitives`), none of which
+  // this repository installs. It is checked by `tsconfig.client.json` against
+  // the shims in `types/browser-shims`, and its real contract — the
+  // `__ModuleLoader__` registration, the dictionary keys, the host routes and a
+  // full render — is executed by `tests/client-bundle.test.js`.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -23,6 +28,6 @@
     "noImplicitAny": false,
     "types": ["node"]
   },
-  "include": ["lib/**/*.js"],
-  "exclude": ["lib/index.js", "lib/client.js"]
+  "include": ["lib/**/*.js", "lib/**/*.d.ts"],
+  "exclude": ["lib/client.js"]
 }

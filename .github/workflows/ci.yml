@@ -1,4 +1,4 @@
-# The 150-test offline suite plus the JSDoc typecheck, on every release the
+# The 200-test offline suite plus both typecheck programs, on every release the
 # plugin claims in `dsh.compatibility.dshReleases`. The live smoke tests stay
 # out: they need a real FlowUs workspace and a browser authorization.
 name: ci
@@ -21,6 +21,7 @@ jobs:
           - 0.2.0-rc.2
           - 0.2.1-alpha.1
           - 0.2.1-alpha.2
+          - 0.2.2-rc.5
     steps:
       - uses: actions/checkout@v4
 

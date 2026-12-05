@@ -26,11 +26,49 @@ import ToolRuntime from '@deepseek-ai/dsh-tools';
 import * as plugin from '../lib/index.js';
 import { buildFlowusToolDefinitions } from '../lib/tool-bridge.js';
 
-/** Boot a real harness service triple plus the plugin. */
+/**
+ * The host's native tool executor, when this release ships one as a plugin.
+ *
+ * From 0.2.2 on, `tools.execute()` and `systemPrompt.assemble()` both resolve an
+ * executor and refuse to run without one, so a bare `ToolRuntime` composition
+ * is no longer enough. Earlier releases carried the executor inside the runtime
+ * and expose no such package; the import therefore stays optional and the boot
+ * below simply skips it there.
+ */
+const nativeExecutor = await import('@deepseek-ai/dsh-tool-executor-native').catch(() => undefined);
+
+/**
+ * Run one call through whichever dispatch contract this release exposes.
+ *
+ * 0.2.2 replaced the single-call `execute({ callId, name, arguments })` with a
+ * batch contract (`execute({ calls })` answering one outcome per call), and the
+ * two cannot be told apart by shape alone. The presence of `setExecutor` is the
+ * reliable marker: it arrived with the executor seam that the batch contract
+ * belongs to.
+ * @param {any} ctx - the composition.
+ * @param {{ callId: string, name: string, args: Record<string, unknown> }} call
+ * @returns {Promise<{ isError: boolean, content: any[] }>}
+ */
+async function executeOne(ctx, { callId, name, args }) {
+  const signal = new AbortController().signal;
+  if (typeof ctx.tools.setExecutor === 'function') {
+    const batch = await ctx.tools.execute({
+      calls: [{ type: 'tool-call', id: callId, name, arguments: JSON.stringify(args) }],
+      signal,
+    });
+    const settled = batch.results[0];
+    return { isError: settled.result.isError === true, content: settled.result.content };
+  }
+  const result = await ctx.tools.execute({ callId, name, arguments: args, signal });
+  return { isError: result.isError === true, content: result.content };
+}
+
+/** Boot a real harness service triple (plus the host executor) and the plugin. */
 async function boot() {
   const ctx = new Context();
-  const fibers = [];
-  for (const service of [ToolRuntime, CommandRuntime, SystemPrompt]) fibers.push(await ctx.plugin(service));
+  const fibers = [await ctx.plugin(ToolRuntime)];
+  if (nativeExecutor !== undefined) fibers.push(await ctx.plugin(nativeExecutor));
+  for (const service of [CommandRuntime, SystemPrompt]) fibers.push(await ctx.plugin(service));
   const statePath = join(await mkdtemp(join(tmpdir(), 'dsh-flowus-real-')), 'oauth.json');
   fibers.push(
     await ctx.plugin(
@@ -115,23 +153,13 @@ test('a bridged tool registers on the real registry and executes end to end', as
       assert.equal(schema.deferLoading, undefined, 'eager by default');
       assert.equal(typeof ctx.tools.get('mcp__flowus__search_pages').presentCall, 'function', 'the call card is registered');
 
-      const result = await ctx.tools.execute({
-        callId: /** @type {any} */ ('call-1'),
-        name: 'mcp__flowus__search_pages',
-        arguments: { query: 'weekly' },
-        signal: new AbortController().signal,
-      });
+      const result = await executeOne(ctx, { callId: 'call-1', name: 'mcp__flowus__search_pages', args: { query: 'weekly' } });
       assert.equal(result.isError, false);
       assert.deepEqual(calls, [{ rawName: 'search_pages', args: { query: 'weekly' } }]);
       assert.deepEqual(result.content, [{ type: 'text', text: 'found 2 pages for weekly' }]);
 
       // Invalid arguments are rejected by the registry before the body runs.
-      const invalid = await ctx.tools.execute({
-        callId: /** @type {any} */ ('call-2'),
-        name: 'mcp__flowus__search_pages',
-        arguments: {},
-        signal: new AbortController().signal,
-      });
+      const invalid = await executeOne(ctx, { callId: 'call-2', name: 'mcp__flowus__search_pages', args: {} });
       assert.equal(invalid.isError, true);
       assert.deepEqual(calls.length, 1, 'the tool body never ran with invalid arguments');
     } finally {
@@ -176,12 +204,7 @@ test('a FlowUs error result surfaces as an error through the real pipeline', asy
     });
     const unregister = ctx.tools.register(built.definition);
     try {
-      const result = await ctx.tools.execute({
-        callId: /** @type {any} */ ('call-3'),
-        name: 'mcp__flowus__readonly_probe',
-        arguments: {},
-        signal: new AbortController().signal,
-      });
+      const result = await executeOne(ctx, { callId: 'call-3', name: 'mcp__flowus__readonly_probe', args: {} });
       assert.equal(result.isError, true);
       assert.match(result.content.map((block) => block.text).join('\n'), /permission denied/u);
     } finally {

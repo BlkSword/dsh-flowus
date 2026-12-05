@@ -16,3 +16,8 @@
         serverName: "flowus"
         scope: "all"
         autoConnect: true
+        # Keep tools away from the model without touching maxTools: patterns
+        # match the public or raw name and accept "*". Nothing is hidden here.
+        disabledTools: []
+        # Register the SKILL.md that ships with this package with the host.
+        publishSkill: true

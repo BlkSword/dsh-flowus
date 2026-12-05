@@ -11,6 +11,7 @@ A FlowUs integration plugin for DeepSeek Harness (DSH). The plugin performs OAut
 - **`/flowus` command.** Status reporting, authorization, sign-out, tool listing, direct invocation, reconnection and help.
 - **Settings page.** A dedicated FlowUs page in the settings panel: authorization and connection state, the server version, the tool catalogue (searchable by name or description, each entry labelled read-only or write), and the authorization, reconnection, sign-out and refresh actions. The credential path and the authorization URL can be copied with one click, the page polls while a browser login is pending, and it refreshes immediately when the tab regains focus.
 - **System-prompt section.** The server instructions and the current tool catalogue are contributed to the system prompt, with explicit guidance when the workspace is not yet authorized.
+- **The shipped FlowUs skill.** `SKILL.md` at the package root ships inside the package; when the host exposes `ctx.skills`, the plugin registers it as a runtime skill (`source: bundled`), so installing the plugin is enough for the model to see the rules the `flowus_*` tools are written against — look the arguments up first, one call at a time, bind every ID to something that was read. A project skill with the same name outranks it, and `publishSkill: false` disables it.
 
 ## Background
 
@@ -20,7 +21,7 @@ The DSH package `@deepseek-ai/dsh-mcp-client` supports `stdio` and `streamable-h
 
 | Item | Requirement |
 | --- | --- |
-| DSH | `0.2.0-rc.2`, `0.2.1-alpha.1` or `0.2.1-alpha.2` (see Compatibility) |
+| DSH | `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2` or `0.2.2-rc.5` (see Compatibility) |
 | Node.js | `>= 22` |
 
 ## Installation
@@ -40,7 +41,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 applies `minimumReleaseAge`, which defaults to 1440 minutes: a version published less than 24 hours ago is skipped when `@latest` is resolved, the resolution falls back to the previous version, and the exit code still reports success. To install a recent release, name the exact version:
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.1.1
+dsh plugin --profile web add @blksword/dsh-flowus@0.2.0
 ```
 
 ### From GitHub
@@ -60,7 +61,7 @@ This path has been verified end to end: pnpm resolves the git dependency, the bu
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. Install from the profile directory (relative specifier)
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.1.1.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
 ```
 
 > Windows note: pnpm interprets absolute `link:D:/...` and `file:D:/...` specifiers as relative paths and creates an invalid link pointing at `...\profiles\web\D:\...`. Pack the tarball into the profile directory first, then use the relative `file:` specifier shown above.
@@ -71,23 +72,30 @@ Restart `dsh web` and reload the browser page. The client entry graph (`window._
 
 ## Compatibility
 
-This release supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1` and `0.2.1-alpha.2`, and no other versions. The peer dependencies and the compatibility record name exactly those three releases.
+This release supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2` and `0.2.2-rc.5`, and no other versions. The peer dependencies and the compatibility record name exactly those four releases.
 
 | DSH release | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
 | `0.2.0-rc.2` | `~4.0.4` | `~3.18.4` |
 | `0.2.1-alpha.1` | `~4.0.5-alpha.1` | `~3.18.5-alpha.1` |
 | `0.2.1-alpha.2` | `~4.0.5-alpha.1` | `~3.18.5-alpha.1` |
+| `0.2.2-rc.5` | `~4.1.0` | `~3.19.0` |
 
-The `@deepseek-ai/dsh-*` peer dependencies use one exact-version disjunction, `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2`, while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` use the paired ranges `~4.0.4 || ~4.0.5-alpha.1` and `~3.18.4 || ~3.18.5-alpha.1`. Every `@deepseek-ai/*` package is provided by the active dsh profile and must not be added as a separate dependency.
+The `@deepseek-ai/dsh-*` peer dependencies use one exact-version disjunction, `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5`, while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` use the paired ranges `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0` and `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0`. Every `@deepseek-ai/*` package is provided by the active dsh profile and must not be added as a separate dependency.
 
-The matrix above was established by measurement: the offline suite and the live smoke tests were executed against the packages shipped by each of the three runtimes, with no failures, and the named-export sets used by the plugin are identical across all three. The alpha range clauses are required rather than cosmetic: a prerelease version satisfies a range only when a comparator carries a prerelease identifier on the same `major.minor.patch`, so `~4.0.4` does not accept `4.0.5-alpha.1`, and `0.2.0-rc.2` does not accept `0.2.1-alpha.1`.
+The prerelease range clauses are required rather than cosmetic: a prerelease version satisfies a range only when a comparator carries a prerelease identifier on the same `major.minor.patch`, so `~4.0.4` does not accept `4.0.5-alpha.1`, and `0.2.0-rc.2` does not accept `0.2.1-alpha.1`.
 
-**Newer releases are measured but not claimed.** `@deepseek-ai/dsh@0.2.1-alpha.3` and `alpha.4` are published; this plugin does not declare support yet:
+**Adapting to the 0.2.2 line.** On `0.2.2-rc.5` (with `cordis@4.1.0`, `schemastery@3.19.0`, `dsh-tools@0.2.2-rc.5`) both typecheck programs pass and the offline suite reports 206 tests, 203 passed, 0 failed and 3 live tests skipped; CI runs the whole matrix once per declared release. That line brought three host changes, all of them handled here:
 
-- **The host half passes on alpha.3.** Against a complete alpha.3 runtime (609 packages, peer closure resolved) all 164 offline tests pass exactly as on `0.2.0-rc.2` (161 passed, 0 failed, 3 live skipped), and the alpha.3 pairings (`cordis@4.0.5-alpha.2`, `schemastery@3.18.5-alpha.2`, `dsh-tools@0.2.1-alpha.3`) already fall inside the declared `~` and exact-disjunction ranges, so no declaration needs to change.
-- **The client half is unverified.** The alpha line no longer ships `@deepseek-ai/dsh-client-ui-primitives` as a runtime dependency package (it is absent from `node_modules\@deepseek-ai`), while the settings-page classic script `require`s that module id from the shell's table; the id still appears in the alpha.3 shell bundle, so the outcome is open. Claiming the release requires one real settings-page load on alpha.3.
-- `@deepseek-ai/dsh-atomic-write` joined the peer set as an optional peer: when present it supplies the atomic state-file write and the cross-process writer lock.
+- `dsh-tools` replaced the single-call `execute({ callId, name, arguments })` with a batch `execute({ calls })`, and requires an executor plugin (`@deepseek-ai/dsh-tool-executor-native`) to be loaded: without one, both `tools.execute()` and `systemPrompt.assemble()` reject with `TOOL_EXECUTOR_UNAVAILABLE`. The integration suite loads the executor when the host ships it and drives whichever dispatch contract the release exposes, so it stays green on older releases too.
+- `@deepseek-ai/dsh-skill` exposes `ctx.skills.register()`, which is how the shipped skill is registered.
+- The service augmentations `lib/index.js` relies on are pulled in by `lib/services.d.ts`, so the entry point is typechecked.
+
+**The client half on 0.2.2.** `@deepseek-ai/dsh-client-ui-primitives` is no longer installed as a runtime dependency package, but the shell's frozen module table still exports that module id (visible in `dsh-web-frontend/dist/assets/index-*.js`), so the settings page's `require` still resolves. This release keeps the id on that evidence; no real settings-page load has been performed on the release yet, and the client half is not claimed as fully verified until one is.
+
+**Still unclaimed.** `0.2.1-alpha.3` and `alpha.4` remain out: the host half was measured on alpha.3, the client half was not.
+
+`@deepseek-ai/dsh-atomic-write` joined the peer set as an optional peer: when present it supplies the atomic state-file write and the cross-process writer lock.
 
 ## First authorization
 
@@ -157,6 +165,8 @@ Configuration is supplied by a profile patch layer (`$DSH_HOME/profiles/web/cord
 | `openBrowser` | `true` | Whether to open the default browser automatically |
 | `toolCallTimeoutMs` | `60000` | Timeout for a single tool call |
 | `maxTools` | `128` | Upper bound on published tools (`0` disables the bound) |
+| `disabledTools` | `[]` | Tools kept away from the model; a pattern matches the public or the raw name and accepts `*` (for example `flowus_delete*`) |
+| `publishSkill` | `true` | Register the shipped `SKILL.md` with the host's skill registry |
 | `maxResultChars` | `32000` | Character ceiling for one tool result forwarded to the model; over it the head and tail survive with a stated omission (`0` disables the bound) |
 | `deferToolLoading` | `false` | Publish the FlowUs tools as deferred: on a route that supports it the schemas are declared with `defer_loading` instead of entering the always-on context; a route without support ignores the flag |
 | `maxInstructionChars` | `32000` | Character ceiling for the server's own instructions before they enter the system prompt; the rest is truncated and reported in the log (`0` disables the bound) |
@@ -197,6 +207,8 @@ Configuration is supplied by a profile patch layer (`$DSH_HOME/profiles/web/cord
 - **Naming conflicts.** If an `mcp__flowus__*` name is already owned by another plugin, the entire synchronization is refused and no partial generation is published.
 - **Callback validation.** The callback listener accepts `GET` only and requires exactly one `state` that matches its own (compared in constant time). A request that fails either check is answered and then ignored — it never settles the login — so no local process or page can cancel an authorization in progress. The listener is bound to loopback only (RFC 8252 §7.3), and server-supplied error text reaches the browser escaped and truncated.
 - **Credential binding.** Stored credentials record the resource URL they were issued for. When the configured `serverUrl` points at another resource, the plugin refuses to present the token and asks for re-authorization instead of handing the FlowUs token to a third-party endpoint.
+- **Tool visibility.** `disabledTools` filters one whole generation before it is published; both the public and the raw name take part in matching, `*` is a wildcard, and the filter runs before the `maxTools` cut. Every hidden tool is named in the log, so a read-only workspace no longer needs `maxTools` to cut the catalogue off.
+- **The shipped skill.** When the host exposes `ctx.skills`, the plugin registers the package's `SKILL.md` as a runtime skill (`source: bundled`, an opaque resource base). A missing service, an older registry or a rejected duplicate only logs; none of them can stop the FlowUs tools from loading.
 - **Settings page.** The host half registers `/flowus/api/*` through `ctx.webServer.register`; the client half is a `window.__ModuleLoader__` classic script (`lib/client.js`, with no build step) registered into the `settings.section` slot. The two halves communicate through `fetch` and JSON snapshots; no custom RPC protocol is introduced.
 
 ## Development and testing
@@ -205,10 +217,10 @@ Local development installs from the lockfile and links one DSH runtime in (`node
 
 ```powershell
 npm ci --ignore-scripts --legacy-peer-deps                    # install from the lockfile (includes typescript / @types/node)
-npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.2.0-rc.2
+npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.2.2-rc.5
 npm run link-runtime                                          # link each package to that runtime
 
-npm run check                                                 # typecheck + offline suite: 180 tests, 177 passed, 3 live tests skipped
+npm run check                                                 # both typecheck programs + offline suite: 206 tests, 203 passed, 3 live tests skipped
 npm audit                                                     # dependency audit, which needs the lockfile
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # live smoke tests: 3
 ```
@@ -220,6 +232,9 @@ Test coverage:
 | File | Coverage |
 | --- | --- |
 | `tests/tool-names.test.js` | Tool-naming contract (identical to the stock MCP bridge) |
+| `tests/version.test.js` | The version and package name come only from `package.json`; the advertised matrix matches `engines.dsh` |
+| `tests/tool-filter.test.js` | `disabledTools` matching (wildcards, literals, case) and the partition of one generation |
+| `tests/skill.test.js` | Frontmatter parsing, registration payload and the failure paths of the shipped `SKILL.md` |
 | `tests/command-grammar.test.js` | `/flowus` grammar |
 | `tests/store.test.js` | Atomic writes for the state file (harness primitives and the local fallback), cross-instance serialization, corruption quarantine and leftover pruning |
 | `tests/oauth-provider.test.js` | `OAuthClientProvider` semantics, the issuer binding (a credential is never presented to another authorization server) and state invalidation scopes |
@@ -232,14 +247,14 @@ Test coverage:
 | `tests/client-bundle.test.js` | Browser half: `__ModuleLoader__` registration contract, dictionary key parity, slot registration, host-route path cross-check, view-model branches and one full render |
 | `tests/mcp-session.test.js` | Result normalization, concurrency-rejection detection, the serial queue (ordering, concurrency bound, failure isolation) and authorization-error classification |
 | `tests/plugin-apply.test.js` | Activation in a real cordis context, the command surface and disposal |
-| `tests/plugin-real-services.test.js` | Activation against the shipped `ToolRuntime`, `CommandRuntime` and `SystemPrompt`: command registration, prompt-section assembly, tool registration and the full execution pipeline (argument validation, output contract, error path) |
+| `tests/plugin-real-services.test.js` | Activation against the shipped `ToolRuntime`, the host executor, `CommandRuntime` and `SystemPrompt`: command registration, prompt-section assembly, tool registration and the full execution pipeline (argument validation, output contract, error path), adapted to both dispatch contracts either side of 0.2.2 |
 | `tests/flowus-live.test.js` | Metadata discovery against the live endpoint, the PKCE authorization URL and the error mapping for an unauthorized connection |
 
 Distribution from a modified checkout:
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.1.1.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
 ```
 
 Formal publication is described under Releasing.
@@ -273,7 +288,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 | No FlowUs page in the settings panel | Same cause: the client entry graph is composed at process start. Restart `dsh web` and reload the browser page |
 | A settings-page action returns 401 | Page requests require the login cookie. Open the GUI from the `?token=` URL printed by `dsh web` |
 | No tools after authorization | Run `/flowus reload`, then inspect the error line in `/flowus status` or on the settings page |
-| Port 42813 is in use | The plugin falls back to an ephemeral port, which requires a new client registration and may reach the registration rate limit. Configure a different fixed `callbackPort` |
+| Port 42813 is in use | The plugin falls back to an ephemeral port and labels it as a fallback in the log, in the `/flowus login` output and on the settings page. The redirect URI changes with the port, so this login needs a new client registration and may reach the registration rate limit. Configure a different fixed `callbackPort` |
 | Registration throttled (`too_many_requests`) | Retry the authorization later. The plugin reuses an existing registration, so registration is normally required only once |
 | The browser did not open | The authorization URL is printed by the command and displayed on the settings page and can be opened manually |
 | Tool-name conflict | Change `serverName` (for example to `flowus2`); the tool namespace changes accordingly |
@@ -283,7 +298,8 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 - Image and audio content blocks are not rendered inline; they are presented as placeholder text. FlowUs tools are predominantly text- and JSON-oriented.
 - The MCP task extension is not supported: tools declaring `execution.taskSupport === "required"` are skipped and the reason is logged.
 - MCP resources and prompts are not registered; the scope of this plugin is tools, the command and the settings page.
-- The settings page provides state reporting and authorization/connection operations only. There is no per-tool enable switch; tool visibility is currently bounded only by `maxTools` and the naming-conflict guard.
+- The settings page provides state reporting and authorization/connection operations only. There is no interactive per-tool switch; tool visibility is decided in configuration through `disabledTools`, `maxTools` and the naming-conflict guard.
+- The shipped skill depends on the host's `ctx.skills.register()`. A host without that service still runs the plugin; the model simply does not see the manual.
 - The first authorization must be confirmed by a user in a browser, which is inherent to the OAuth authorization-code flow.
 
 ## Repository layout
@@ -308,7 +324,13 @@ dsh-flowus/
 │  ├─ tool-bridge.js     # MCP JSON Schema to DSH defineTool conversions
 │  ├─ tool-names.js      # mcp__<server>__<raw> naming contract
 │  ├─ command-grammar.js # /flowus grammar
-│  └─ store.js           # private state file (atomic, serialized)
+│  ├─ store.js           # private state file (atomic, serialized)
+│  ├─ skill.js           # registers the shipped SKILL.md as a runtime skill
+│  ├─ tool-filter.js     # tool visibility: disabledTools matching and partitioning
+│  ├─ version.js         # the single version source (reads package.json)
+│  └─ services.d.ts      # host service type augmentations (typecheck only)
+├─ types/browser-shims/  # type shims for the browser half (react, primitives, window)
+├─ tsconfig.client.json  # the browser half's own typecheck program
 └─ tests/                # offline tests and optional live smoke tests
 ```
 

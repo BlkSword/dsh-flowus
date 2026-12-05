@@ -4,6 +4,73 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.2.0
+
+### Added
+
+- **`disabledTools` keeps a tool out of the model's schema block.** Patterns
+  match the model-facing name or the server's raw name and accept `*`, so
+  `flowus_delete*` hides a family without collapsing the rest of the catalogue
+  into a truncated `maxTools` slice. Filtering happens before the `maxTools`
+  cut, and every hidden tool is named in the log so a surprising absence is
+  explainable.
+- **The shipped `SKILL.md` is registered with the host.** The operating manual
+  for the `flowus_*` tools used to be repository documentation that the
+  installed package did not contain: an agent followed it only if a human copied
+  it into `<DSH_HOME>/skills`. When the host exposes `ctx.skills.register()`,
+  the plugin now registers the same document as a runtime skill
+  (`source: bundled`), and `publishSkill: false` turns that off. A project
+  skill with the same name still outranks it. Registration is best-effort: a
+  missing service, an older registry or a rejected duplicate only logs.
+- **A settings-page fact for the loopback callback URI and for the shipped
+  skill.** Both are troubleshooting surfaces: the first says which port this
+  installation actually registers with, the second says whether the model can
+  see the manual.
+
+### Changed
+
+- **The version has one source again.** It was restated in three places —
+  `package.json`, the plugin's `VERSION` export and the MCP `CLIENT_INFO` — so a
+  release could report one number in `/flowus status`, another to the FlowUs
+  server and a third on npm. `lib/version.js` reads the manifest and
+  `tests/version.test.js` holds every consumer to it, including the release
+  matrix in `dsh.compatibility` against `engines.dsh`.
+- **Both large files are typechecked.** `lib/index.js` is in the main program
+  now that `lib/services.d.ts` pulls in the host service augmentations, and the
+  missing `z.infer` helper is replaced by the validated-config description.
+  `lib/client.js` gets its own program (`tsconfig.client.json`) against the
+  shims in `types/browser-shims`, because the shell supplies `react` and the
+  primitives from a frozen module table that this repository never installs.
+- **A busy callback port is reported, not hidden.** Falling back to an ephemeral
+  port changes the redirect URI, which changes the client registration, which
+  hits a rate-limited endpoint. `/flowus login`, the log and the settings page
+  now say the port fell back and that a fresh registration was needed.
+
+### Fixed
+
+- **The integration suite runs again on the current runtime.** From
+  `0.2.2` on, `tools.execute()` and `systemPrompt.assemble()` resolve a tool
+  executor and refuse to run without one, and `execute()` takes a batch instead
+  of a single call. The suite now loads
+  `@deepseek-ai/dsh-tool-executor-native` when the host ships it and drives
+  whichever dispatch contract the release exposes, so it is green on both sides
+  of the change instead of failing on the new one.
+
+### Compatibility
+
+- Added: DSH `0.2.2-rc.5` (`cordis ~4.1.0`, `schemastery ~3.19.0`), verified
+  end to end on that runtime: both typecheck programs pass, 206 offline tests
+  with 203 passing and 3 live tests skipped.
+- Unchanged: DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`; the CI matrix
+  still runs all four.
+- `0.2.1-alpha.3`／`alpha.4` remain unclaimed: the host half was verified on
+  alpha.3, the client half was not.
+- The client half on `0.2.2-rc.5` is supported on the evidence that the shell's
+  frozen module table still exports
+  `@deepseek-ai/dsh-client-ui-primitives`, even though the package is no longer
+  installed as a runtime dependency. No real settings-page load was performed on
+  that release yet.
+
 ## 0.1.1
 
 ### Security

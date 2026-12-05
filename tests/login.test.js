@@ -19,6 +19,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { startCallbackServer } from '../lib/callback-server.js';
 import { FlowusLoginTimeoutError, loginToFlowus } from '../lib/login.js';
 import { JsonStateStore } from '../lib/store.js';
 
@@ -70,6 +71,7 @@ test('the two-leg exchange completes and the result names the bound loopback URL
   assert.deepEqual(observed, [AUTHORIZE_URL]);
   assert.equal(result.browserOpened, false);
   assert.equal(result.browserDetail, undefined);
+  assert.equal(result.portFallback, false, 'binding the requested port is not a fallback');
 
   // The result reports the URL the loopback listener actually bound: an
   // ephemeral port the login learned from the socket, not the requested 0.
@@ -107,6 +109,7 @@ test('an already-authorized first leg returns without waiting for a callback', a
   assert.equal(result.authorizationUrl, '');
   assert.match(result.redirectUrl, /^http:\/\/127\.0\.0\.1:\d+\/callback$/u);
   assert.equal(result.browserOpened, false);
+  assert.equal(result.portFallback, false);
   assert.deepEqual(legs, [{ serverUrl: SERVER_URL, forceReauthorization: true }]);
 });
 
@@ -300,4 +303,40 @@ test('a changed loopback redirect invalidates the stored client and discovery st
   assert.equal(document.clientInformation, undefined);
   assert.equal(document.discoveryState, undefined);
   assert.equal(document.redirectUrl, result.redirectUrl);
+});
+
+test('a busy callback port is reported so the user is not left guessing', async () => {
+  const store = await freshStore();
+  // Something is already listening on the port the user configured.
+  const blocker = await startCallbackServer({ state: 'blocker', port: 0, log: () => {} });
+  try {
+    const logs = [];
+    let provider;
+    const result = await loginToFlowus({
+      store,
+      serverUrl: SERVER_URL,
+      callbackPort: blocker.port,
+      timeoutMs: 10_000,
+      openBrowser: false,
+      log: (message) => logs.push(message),
+      authImpl: async (oauthProvider, options) => {
+        provider = oauthProvider;
+        if (options.authorizationCode === undefined) {
+          await oauthProvider.redirectToAuthorization(new URL(AUTHORIZE_URL));
+          await get(`${oauthProvider.redirectUrl}?code=the-code&state=${oauthProvider.state()}`);
+          return 'REDIRECT';
+        }
+        return 'AUTHORIZED';
+      },
+    });
+
+    assert.equal(result.portFallback, true);
+    assert.notEqual(new URL(result.redirectUrl).port, String(blocker.port));
+    assert.equal(result.redirectUrl, provider?.redirectUrl);
+    // The URI registered with the authorization server is the fallback one.
+    assert.deepEqual(provider?.clientMetadata.redirect_uris, [result.redirectUrl]);
+    assert.match(logs.join('\n'), /fresh client registration/u);
+  } finally {
+    await blocker.close();
+  }
 });

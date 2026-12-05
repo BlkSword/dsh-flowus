@@ -99,11 +99,22 @@ const snapshotOf = (overrides = {}) => ({
     namespace: 'mcp__flowus__',
     statePath: 'C:\\Users\\me\\.dsh\\flowus\\oauth.json',
     scope: 'all',
+    callbackUrl: 'http://127.0.0.1:42813/callback',
   },
   authorization: { configured: false, scope: 'all', expiresAt: null, expired: null, hasRefreshToken: false },
   connection: { connected: false, toolCount: 0, lastSyncAt: null, serverName: null, serverVersion: null },
   lastError: null,
-  login: { phase: 'idle', authorizationUrl: null, startedAt: null, finishedAt: null, error: null, toolCount: null },
+  login: {
+    phase: 'idle',
+    authorizationUrl: null,
+    redirectUrl: null,
+    portFallback: false,
+    startedAt: null,
+    finishedAt: null,
+    error: null,
+    toolCount: null,
+  },
+  skill: { enabled: true, registered: true },
   tools: [],
   ...overrides,
 });
@@ -250,8 +261,52 @@ test('the view model reports the unauthorized state', () => {
   assert.equal(model.toolsTitle, 'Tools (0)');
   assert.equal(model.error, null);
   const labels = model.facts.map((fact) => fact.label);
-  assert.deepEqual(labels, ['MCP endpoint', 'Tool namespace', 'Credential file', 'Scope', 'Expires', 'Refresh token']);
+  assert.deepEqual(labels, [
+    'MCP endpoint',
+    'Tool namespace',
+    'Credential file',
+    'Scope',
+    'Expires',
+    'Refresh token',
+    'Callback URL',
+    'FlowUs skill',
+  ]);
   assert.equal(model.facts[1].value, 'mcp__flowus__*');
+});
+
+test('the view model shows the callback URI and marks a port fallback', () => {
+  const configured = Object.fromEntries(
+    statusViewModel(snapshotOf(), t).facts.map((fact) => [fact.key, fact.value]),
+  );
+  assert.equal(configured.callback, 'http://127.0.0.1:42813/callback');
+  assert.equal(configured.skill, 'yes');
+
+  const fallback = Object.fromEntries(
+    statusViewModel(
+      snapshotOf({
+        login: {
+          phase: 'pending',
+          authorizationUrl: 'https://api.flowus.cn/oauth/authorize?client_id=abc',
+          redirectUrl: 'http://127.0.0.1:54999/callback',
+          portFallback: true,
+          startedAt: 1,
+          finishedAt: null,
+          error: null,
+          toolCount: null,
+        },
+      }),
+      t,
+    ).facts.map((fact) => [fact.key, fact.value]),
+  );
+  assert.match(fallback.callback, /127\.0\.0\.1:54999/u);
+  assert.match(fallback.callback, /fallback port/u);
+});
+
+test('a host without the skill registry reports the skill as unregistered', () => {
+  const facts = Object.fromEntries(
+    statusViewModel(snapshotOf({ skill: { enabled: true, registered: false } }), t).facts.map((fact) => [fact.key, fact.value]),
+  );
+  assert.equal(facts.skill, 'no');
 });
 
 test('the view model reports the connected state with its tool count', () => {

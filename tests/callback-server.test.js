@@ -10,6 +10,8 @@ test('a matching state and code resolve the pending login', async () => {
   try {
     assert.match(server.redirectUrl, /^http:\/\/127\.0\.0\.1:\d+\/callback$/u);
     assert.ok(server.port > 0);
+    assert.equal(server.requestedPort, 0);
+    assert.equal(server.portFallback, false, 'an ephemeral port is not a fallback');
     const response = await get(`${server.redirectUrl}?code=the-code&state=s-1`);
     assert.equal(response.status, 200);
     assert.match(await response.text(), /authorized/iu);
@@ -157,7 +159,13 @@ test('a busy preferred port falls back to an ephemeral one', async () => {
   const second = await startCallbackServer({ state: 's-8', port: first.port, log: (message) => logs.push(message) });
   try {
     assert.notEqual(second.port, first.port);
+    assert.equal(second.requestedPort, first.port, 'the caller can tell which port was asked for');
+    assert.equal(second.portFallback, true, 'the caller has to re-register, so it must know');
+    assert.equal(first.portFallback, false);
+    // The log has to say why this login needs a fresh registration, not just
+    // that a port was busy: the two errors look identical from the outside.
     assert.match(logs.join('\n'), /is busy/u);
+    assert.match(logs.join('\n'), /fresh client registration/u);
   } finally {
     await second.close();
     await first.close();
