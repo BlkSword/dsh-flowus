@@ -4,6 +4,148 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.0
+
+### Added
+
+- **Write guardrails: `readOnly` and `writeApproval`.** FlowUs deletion is a
+  recoverable trash, while overwrite-style updates (`update_page`,
+  `update_block`, `edit_page_text`, `mutate_database`,
+  `update_database_view`) and `move_page` have no version history. Two
+  switches now put a runtime fence in front of model writes, where previously
+  only the prompt asked the model to confirm:
+  - `readOnly: true` keeps every write tool out of the published generation,
+    refuses `/flowus call` of a write tool, and refuses `/flowus upload`; the
+    pre-execute hook also denies any write that reaches the pipeline from an
+    older generation.
+  - `writeApproval: 'dangerous' | 'all'` intercepts model calls in
+    `tools/pre-execute` and returns the host's `ask` decision, which the
+    Web/Desktop approval UI resolves through `ctx.approval`. `dangerous`
+    matches `dangerousTools` (default: `*update*`, `*mutate*`, `*edit*`,
+    `*move*`, `*trash*`, `*restore*`; patterns match the public or raw name
+    with `*` and the same syntax as `disabledTools`); `all` covers every
+    non-read-only tool. Both switches default to off. Without an approval
+    channel, or under `approvalPolicy: never`, `ask` fails closed. Reads and
+    standalone non-Agent calls are never asked; `/flowus call` is a
+    human-typed command and is exempt by design.
+- **`/flowus upload <page_id>`.** FlowUs's `flowus_create_file_upload` returns
+  a one-shot transaction (`method`, `upload_url`, `headers`, `oss_name`,
+  `size`) that the MCP client must complete by uploading the bytes and then
+  calling `flowus_append_hosted_file` with the same `oss_name`/`size`.
+  Attach files in the composer and run the command: the host reads the
+  `ImageBlock`/`FileBlock` attachments through `ctx.attachments`, runs the
+  whole transaction sequentially, validates the transaction and refuses a
+  `size` that disagrees with the bytes, and prints only file name, size and
+  block ID. The upload URL and headers stay in the host closure — never logged,
+  never in the model context, redacted from error text. Multiple attachments
+  continue past a failed block and report both sides; `uploadMaxBytes`
+  (20 MiB default) and `uploadTimeoutMs` (per-attachment, 120 s default)
+  bound the work. Only the `upload` verb accepts composer attachments.
+- **Three bundled workflow skills.** Next to the root `SKILL.md`, the package
+  now ships `flowus-weekly-report`, `flowus-meeting-notes` and
+  `flowus-trash-restore` under `skills/`. They register together with the
+  routing manual (`source: bundled`, opaque resource base), remain
+  model-invocable, and are user-invocable in 0.3.0's skill catalogue. A project
+  skill of the same name still outranks any of them; one failed registration
+  only logs and never blocks the rest. `publishSkill: false` disables all four.
+- **Policy and skill state on both surfaces.** The status snapshot,
+  `/flowus status` and the settings page now report the effective
+  `readOnly` / `writeApproval` policy and the registered skill count and
+  names. The system prompt also states the active policy and tells the model
+  not to silently retry a denied write.
+
+### Changed
+
+- **Compatibility widened to DSH `0.3.0-rc.2`.** `engines.dsh`,
+  `dsh.compatibility`, the exact-version peer disjunction for
+  `@deepseek-ai/dsh-*`, the paired ranges for `cordis` (`~4.2.0`) and
+  `schemastery` (`~3.20.0`), and the CI matrix now include the 0.3.0 line.
+  The CI entry for 0.3.0 pins Node `24.22.3`, the declared engine floor
+  (`^24.22.3 || >=26.13.1`); the older releases keep their Node 22 runner.
+  `dsh.compatibility.dshReleases` is informational in 0.3.0 — `engines.dsh`
+  alone gates installation — but both stay in sync and
+  `tests/version.test.js` holds them together.
+- **Tool definitions declare `host: 'independent'`.** FlowUs tools are cloud
+  calls, not operations on the machine running the Harness, so they now work
+  under SSH/remote execution-host profiles instead of failing with
+  `HOST_UNSUPPORTED`. Older releases ignore the field.
+- **`package-lock.json` refreshed** for the 0.3.0 metadata, so a plain
+  `npm install` no longer resolves the 0.3.0 peer closure into the checkout.
+- **The link script prunes stale runtime links.** Switching the checkout
+  between 0.2.x and 0.3.x no longer leaves 0.3.0-only packages (for example
+  `dsh-tool-registry-native`) resolvable next to a 0.2.x runtime. Only links
+  created by the script are removed; a real directory still stops the run.
+- **`disabledTools` examples use the real tool names.** The server's delete
+  tools are `flowus_trash_*` / `flowus_restore_*`; there is no
+  `flowus_delete*`. The README, comments and root `SKILL.md` were corrected,
+  and `SKILL.md` gained a trash/restore section.
+- **The settings page also appears on the Plugins page.** 0.3.0 surfaces a
+  `settings.section` entry on the registering bundle's Plugins-page row; the
+  page never calls `close()`, so this needs no client change.
+
+### Fixed
+
+- **The settings API works on 0.3.0 again.** 0.3.0 removed
+  `ctx.connection.requestRejection()`; the old guard threw and
+  `/flowus/api/status` answered 400. Routes now register with
+  `auth: 'required'`, the host performs the Host/Origin and login fence before
+  the handler, and the handler requires the admitted peer to be the local owner
+  (`peer.principal.kind === 'owner'`). 0.2.x keeps the legacy
+  `requestRejection` path. Live checks on 0.3.0: 200 same-origin, 401 without a
+  session, 403 cross-origin.
+- **Tool synchronization survives a missing tool registry.** 0.3.0's
+  `ctx.tools.get()` rejects with `TOOL_REGISTRY_UNAVAILABLE` while no root is
+  selected (0.2.x threw `TOOL_EXECUTOR_UNAVAILABLE`), so a root that loads
+  after the plugin — or an unloaded PTC root — aborted the whole sync at the
+  squatter check. That error is now treated as "no squatter to report";
+  `ctx.tools.register()` still rejects a real duplicate.
+- **The integration suite boots on 0.3.0.** `SystemPrompt` now injects
+  `sessionProjections` and `ToolsService` injects `systemPrompt`, so the old
+  boot chain never activated; the suite provides a minimal
+  `sessionProjections` stand-in (the plugin only consumes the section
+  registry). It selects the native root registry
+  (`@deepseek-ai/dsh-tool-registry-native`, `setRoot`) or the 0.2.x executor
+  by the installed `dsh-tools` version, and reads model-facing definitions
+  from `ctx.tools.getAll()` where `schemas()` no longer exists.
+
+### Security
+
+- **Settings routes are owner-only on 0.3.0.** Beyond the route's
+  `auth: 'required'`, a non-owner admitted peer (for example a share viewer)
+  is rejected with 403 before any state is read or any login starts.
+- **Upload transaction secrets stay in the host.** `upload_url` and
+  `headers` are never logged or returned; thrown errors sanitize URLs and
+  header values and cap length; a mismatched transaction `size` aborts before
+  `append_hosted_file`.
+- **Write approval fails closed.** An `ask` with no answerer or under
+  `approvalPolicy: never` denies rather than letting the write through.
+- **Read-only is enforced twice.** Write tools are not published, and a
+  pre-execute `deny` still blocks a write from a generation published before
+  the mode changed or from `/flowus call`.
+
+### Compatibility
+
+- Added: DSH `0.3.0-rc.2` (`cordis ~4.2.0`, `schemastery ~3.20.0`,
+  `dsh-tools 0.3.0-rc.2`), verified end to end:
+  - both typecheck programs pass and the offline suite reports 254 tests, 251
+    passed, 0 failed, 3 live tests skipped;
+  - the same typecheck and offline suite pass on all five declared releases
+    (`0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`,
+    `0.3.0-rc.2`);
+  - a packed tarball installs on 0.3.0-rc.2 without a compatibility exemption
+    (version 0.3.0), `dsh web` boots, the client bundle is listed and served,
+    and headless Chrome drives Settings → FlowUs in Chinese and English, the
+    Plugins-page entry, and the `/flowus/api/status` 200/401/403 behavior with
+    zero console or boot-audit errors.
+- Unchanged: DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`,
+  `0.2.2-rc.5`; the CI matrix still runs all five.
+- `0.2.1-alpha.3`／`alpha.4` remain unclaimed.
+- The client half works unchanged on 0.3.0 (React 19, dynamic
+  `ui-primitives`, real module loader and slot registry verified); the 0.2.2
+  client half uses the same bundle and was not separately exercised in a real
+  browser. Root-relative `/flowus/api` remains unsuitable for Desktop
+  `file://` or a path-prefixed mount (unchanged since 0.2.2).
+
 ## 0.2.0
 
 ### Added

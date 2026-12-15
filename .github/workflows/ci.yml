@@ -1,6 +1,6 @@
-# The 200-test offline suite plus both typecheck programs, on every release the
-# plugin claims in `dsh.compatibility.dshReleases`. The live smoke tests stay
-# out: they need a real FlowUs workspace and a browser authorization.
+# The 250+-test offline suite plus both typecheck programs, on every release
+# the plugin claims in `dsh.compatibility.dshReleases`. The live smoke tests
+# stay out: they need a real FlowUs workspace and a browser authorization.
 name: ci
 
 on:
@@ -17,17 +17,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh:
-          - 0.2.0-rc.2
-          - 0.2.1-alpha.1
-          - 0.2.1-alpha.2
-          - 0.2.2-rc.5
+        include:
+          - dsh: 0.2.0-rc.2
+            node: 22
+          - dsh: 0.2.1-alpha.1
+            node: 22
+          - dsh: 0.2.1-alpha.2
+            node: 22
+          - dsh: 0.2.2-rc.5
+            node: 22
+          # From 0.2.3-alpha.1 the DSH engines contract is Node ^24.22.3 || >=26.13.1.
+          # npm only warns on it, but CI pins the declared floor for the new line.
+          - dsh: 0.3.0-rc.2
+            node: 24.22.3
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
 
       # `npm ci` empties node_modules, which is exactly what the link step below

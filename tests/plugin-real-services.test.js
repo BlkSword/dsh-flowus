@@ -15,7 +15,9 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -35,7 +37,18 @@ import { buildFlowusToolDefinitions } from '../lib/tool-bridge.js';
  * and expose no such package; the import therefore stays optional and the boot
  * below simply skips it there.
  */
-const nativeExecutor = await import('@deepseek-ai/dsh-tool-executor-native').catch(() => undefined);
+// 0.3.0 renamed the native root plugin to `@deepseek-ai/dsh-tool-registry-native`;
+// 0.2.2 ships the executor under the older name. Pick by the installed
+// `dsh-tools` contract rather than by which import happens to resolve, so a
+// stale link from another runtime in a developer checkout cannot pair a 0.3.0
+// root registry with 0.2.x tools (which then never installs an executor).
+const toolsVersion = JSON.parse(
+  readFileSync(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-tools/package.json'), 'utf8'),
+).version;
+const usesRootRegistry = !/^0\.[0-2]\./u.test(toolsVersion);
+const nativeRuntime = usesRootRegistry
+  ? await import('@deepseek-ai/dsh-tool-registry-native').catch(() => undefined)
+  : await import('@deepseek-ai/dsh-tool-executor-native').catch(() => undefined);
 
 /**
  * Run one call through whichever dispatch contract this release exposes.
@@ -51,7 +64,10 @@ const nativeExecutor = await import('@deepseek-ai/dsh-tool-executor-native').cat
  */
 async function executeOne(ctx, { callId, name, args }) {
   const signal = new AbortController().signal;
-  if (typeof ctx.tools.setExecutor === 'function') {
+  // 0.2.2 exposed `setExecutor`; 0.3.0 replaced it with root registries and
+  // `setRoot`. Both take the batch contract; earlier releases only offered the
+  // single-call one, and neither marker exists there.
+  if (typeof ctx.tools.setExecutor === 'function' || typeof ctx.tools.setRoot === 'function') {
     const batch = await ctx.tools.execute({
       calls: [{ type: 'tool-call', id: callId, name, arguments: JSON.stringify(args) }],
       signal,
@@ -63,11 +79,32 @@ async function executeOne(ctx, { callId, name, args }) {
   return { isError: result.isError === true, content: result.content };
 }
 
-/** Boot a real harness service triple (plus the host executor) and the plugin. */
+/**
+ * Read one model-facing tool schema.
+ *
+ * Up to 0.2.2, `ctx.tools.schemas()` projected the registry's definitions.
+ * 0.3.0 removed that method (and `definitions()`): `ctx.tools.getAll()` now
+ * returns the definitions themselves, whose `parameters`, `description`, and
+ * `deferLoading` are the model-facing fields the test checks.
+ * @param {any} ctx
+ * @param {string} name
+ * @returns {any}
+ */
+function modelSchema(ctx, name) {
+  if (typeof ctx.tools.schemas === 'function') return ctx.tools.schemas().find((entry) => entry.name === name);
+  return ctx.tools.getAll().find((entry) => entry.name === name);
+}
+
+/** Boot a real harness service triple (plus the host tool root) and the plugin. */
 async function boot() {
   const ctx = new Context();
+  // From 0.3.0, SystemPrompt injects `sessionProjections` (its admission state
+  // store) and ToolRuntime injects `systemPrompt`; without that service the
+  // whole chain never activates. The plugin only consumes the section registry,
+  // so a tiny stand-in keeps this test about the plugin, not session storage.
+  ctx.provide('sessionProjections', { register: async () => ({ stateOf: () => undefined }) });
   const fibers = [await ctx.plugin(ToolRuntime)];
-  if (nativeExecutor !== undefined) fibers.push(await ctx.plugin(nativeExecutor));
+  if (nativeRuntime !== undefined) fibers.push(await ctx.plugin(nativeRuntime));
   for (const service of [CommandRuntime, SystemPrompt]) fibers.push(await ctx.plugin(service));
   const statePath = join(await mkdtemp(join(tmpdir(), 'dsh-flowus-real-')), 'oauth.json');
   fibers.push(
@@ -145,7 +182,7 @@ test('a bridged tool registers on the real registry and executes end to end', as
     const unregister = ctx.tools.register(built.definition);
     try {
       // The model-facing schema is the compiled parameter schema under the public name.
-      const schema = ctx.tools.schemas().find((entry) => entry.name === 'mcp__flowus__search_pages');
+      const schema = modelSchema(ctx, 'mcp__flowus__search_pages');
       assert.ok(schema, 'the tool is visible to the model');
       assert.deepEqual(schema.parameters.required, ['query']);
       assert.equal(schema.parameters.properties.query.type, 'string');
@@ -183,7 +220,7 @@ test('a deferred generation reaches the model-facing schema as deferred', async 
     });
     const unregister = ctx.tools.register(built.definition);
     try {
-      const schema = ctx.tools.schemas().find((entry) => entry.name === 'mcp__flowus__search_pages');
+      const schema = modelSchema(ctx, 'mcp__flowus__search_pages');
       assert.equal(schema.deferLoading, true);
     } finally {
       unregister();

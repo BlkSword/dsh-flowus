@@ -91,6 +91,18 @@ test('the config schema applies defaults and rejects invalid values', () => {
   assert.equal(defaults.maxTools, 128);
   assert.deepEqual(defaults.disabledTools, []);
   assert.equal(defaults.publishSkill, true);
+  // Write guardrails default off; the upload channel has its own bounds.
+  assert.equal(defaults.readOnly, false);
+  assert.equal(defaults.writeApproval, 'off');
+  assert.deepEqual(defaults.dangerousTools, ['*update*', '*mutate*', '*edit*', '*move*', '*trash*', '*restore*']);
+  assert.equal(defaults.uploadMaxBytes, 20 * 1024 * 1024);
+  assert.equal(defaults.uploadTimeoutMs, 120_000);
+  assert.equal(plugin.Config({ writeApproval: 'dangerous' }).writeApproval, 'dangerous');
+  assert.equal(plugin.Config({ writeApproval: 'all' }).writeApproval, 'all');
+  assert.equal(plugin.Config({ readOnly: true }).readOnly, true);
+  assert.throws(() => plugin.Config({ writeApproval: 'always' }));
+  assert.throws(() => plugin.Config({ uploadMaxBytes: 0 }));
+  assert.throws(() => plugin.Config({ uploadTimeoutMs: 500 }));
   assert.throws(() => plugin.Config({ serverName: 'not a namespace' }));
   assert.throws(() => plugin.Config({ disabledTools: 'flowus_delete_page' }));
   assert.throws(() => plugin.Config({ callbackPort: 70_000 }));
@@ -116,18 +128,22 @@ test('apply registers /flowus and a system-prompt section without publishing too
   }
 });
 
-test('the shipped FlowUs skill is registered and released with the plugin', async () => {
+test('the shipped FlowUs skills are registered and released with the plugin', async () => {
   const { skills, dispose } = await boot();
   try {
-    assert.ok(skills.has('flowus'), 'the skill is visible to the model');
+    assert.deepEqual([...skills.keys()], ['flowus', 'flowus-weekly-report', 'flowus-meeting-notes', 'flowus-trash-restore']);
     const skill = skills.get('flowus');
     assert.equal(skill.source, 'bundled');
     assert.match(skill.description, /FlowUs/u);
     assert.match(skill.content, /# FlowUs workspace/u);
+    for (const id of ['flowus-weekly-report', 'flowus-meeting-notes', 'flowus-trash-restore']) {
+      assert.equal(skills.get(id).source, 'bundled', id);
+      assert.ok(skills.get(id).content.length > 100, id);
+    }
   } finally {
     await dispose();
   }
-  assert.equal(skills.has('flowus'), false, 'unloading the plugin withdraws the skill');
+  assert.equal(skills.size, 0, 'unloading the plugin withdraws every skill');
 });
 
 test('publishSkill: false registers no skill', async () => {
@@ -164,9 +180,47 @@ test('the command surface answers help, status and misuse without a connection',
     assert.equal(tools.kind, 'success');
     assert.match(tools.text, /没有已注册/u);
 
+    const upload = await run(commands, 'upload page-1');
+    assert.equal(upload.kind, 'error');
+    assert.match(upload.text, /未连接|login/u);
+
+    const uploadNoId = await run(commands, 'upload');
+    assert.equal(uploadNoId.kind, 'error');
+    assert.match(uploadNoId.text, /upload needs a target page id/u);
+
     const reload = await run(commands, 'reload');
     assert.equal(reload.kind, 'error');
     assert.match(reload.text, /not authorized yet|login/iu);
+  } finally {
+    await dispose();
+  }
+});
+
+test('attachments are accepted only by the upload verb', async () => {
+  const { commands, dispose } = await boot();
+  try {
+    const attachment = [{ type: 'file', attachment: { attachmentId: 'a'.repeat(64), name: 'note.txt', bytes: 4 } }];
+    const rejected = await commands.get('flowus').handler({
+      rawInput: 'status',
+      signal: new AbortController().signal,
+      attachments: attachment,
+    });
+    assert.equal(rejected.kind, 'error');
+    assert.match(rejected.text, /附件只能用于/u);
+    assert.match(rejected.text, /upload/u);
+  } finally {
+    await dispose();
+  }
+});
+
+test('status shows the effective write policy and readOnly blocks direct writes', async () => {
+  const { commands, dispose } = await boot({ readOnly: true });
+  try {
+    const status = await run(commands, '');
+    assert.equal(status.kind, 'success');
+    assert.match(status.text, /写入策略: 只读/u);
+    const help = await run(commands, 'help');
+    assert.match(help.text, /upload <page_id>/u);
   } finally {
     await dispose();
   }

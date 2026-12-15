@@ -4,6 +4,8 @@ node_modules/
 *.tgz
 # Local research notes (not published with the plugin)
 .notes/
+# Adaptation and feature research notes (not published with the plugin)
+analysis/
 *.log
 # Local npm credentials (never commit a token)
 .npmrc

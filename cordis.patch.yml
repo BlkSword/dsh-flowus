@@ -16,8 +16,12 @@
         serverName: "flowus"
         scope: "all"
         autoConnect: true
+        # Write guardrails (opt-in): readOnly hides write tools; writeApproval
+        # is "off", "dangerous" (overwrite/structural patterns) or "all".
+        readOnly: false
+        writeApproval: "off"
         # Keep tools away from the model without touching maxTools: patterns
         # match the public or raw name and accept "*". Nothing is hidden here.
         disabledTools: []
-        # Register the SKILL.md that ships with this package with the host.
+        # Register the SKILL.md and skills/ workflows that ship with this package.
         publishSkill: true

@@ -83,6 +83,9 @@ test('every declared route has a matching handler with the declared method', () 
     assert.equal(route.kind, 'exact');
     assert.equal(route.path, API_ROUTES[index].path);
     assert.ok(route.path.startsWith(`${API_PREFIX}/`));
+    // DSH 0.3.0+ enforces the trust fence and authentication before the handler;
+    // older hosts ignore the field and run the guard supplied by the plugin.
+    assert.equal(route.auth, 'required');
     assert.equal(typeof route.handler, 'function');
   }
   assert.deepEqual(
@@ -133,6 +136,40 @@ test('the trust fence short-circuits before any controller work', async () => {
   assert.equal(res.statusCode, 401);
   assert.equal(body(), undefined);
   assert.deepEqual(calls, []);
+});
+
+test('the admitted peer reaches the guard on hosts that own the auth fence', async () => {
+  const calls = [];
+  const peerGuarded = createApiRoutes({
+    controller: {
+      status: async () => {
+        calls.push('status');
+        return snapshot;
+      },
+      login: async () => snapshot,
+      loginCancel: async () => snapshot,
+      logout: async () => snapshot,
+      reload: async () => snapshot,
+    },
+    // DSH 0.3.0 has no connection.requestRejection; the route's auth:'required'
+    // lets any live peer in, and this keeps the surface owner-only.
+    guard: (_req, peer) => {
+      if (peer === undefined) return 401;
+      return peer.principal?.kind === 'owner' ? undefined : 403;
+    },
+    log: () => {},
+  });
+  const denied = exchange('GET');
+  await peerGuarded[0].handler(denied.req, denied.res, { principal: { kind: 'share-viewer' } });
+  assert.equal(denied.res.statusCode, 403);
+  assert.equal(denied.body(), undefined);
+  assert.deepEqual(calls, [], 'a non-owner never reaches the controller');
+
+  const allowed = exchange('GET');
+  await peerGuarded[0].handler(allowed.req, allowed.res, { principal: { kind: 'owner' } });
+  assert.equal(allowed.res.statusCode, 200);
+  assert.deepEqual(allowed.body(), { ok: true, snapshot });
+  assert.deepEqual(calls, ['status']);
 });
 
 test('each POST route maps to its controller action', async () => {

@@ -92,6 +92,23 @@ async function main() {
     linked.push(name);
   }
 
+  // Switching the checkout between DSH runtimes must not leave packages from
+  // the previous one behind: a stale 0.3.0-only link (for example
+  // dsh-tool-registry-native) next to a 0.2.x runtime changes what the tests
+  // resolve. Remove only links this script created; a real directory is never
+  // deleted and stops the run, because it belongs to the developer.
+  const wanted = new Set(entries);
+  const pruned = [];
+  for (const entry of await readdir(linkRoot, { withFileTypes: true })) {
+    if (wanted.has(entry.name)) continue;
+    const path = join(linkRoot, entry.name);
+    const stat = await lstat(path);
+    if (!stat.isSymbolicLink()) continue;
+    await rm(path, { force: true });
+    pruned.push(entry.name);
+  }
+  if (pruned.length > 0) console.log(`removed ${pruned.length} link(s) left by another runtime: ${pruned.join(', ')}`);
+
   if (alreadyInPlace.length > 0 && linked.length === 0) {
     console.log(`${runtime.name}@${runtime.version} ships its ${alreadyInPlace.length} @deepseek-ai packages next to the runtime; nothing to link (${bundled})`);
     return;

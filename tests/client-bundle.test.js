@@ -114,7 +114,13 @@ const snapshotOf = (overrides = {}) => ({
     error: null,
     toolCount: null,
   },
-  skill: { enabled: true, registered: true },
+  policy: { readOnly: false, writeApproval: 'off', dangerousTools: [], approvalRequired: false },
+  skill: {
+    enabled: true,
+    registered: true,
+    count: 4,
+    names: ['flowus', 'flowus-weekly-report', 'flowus-meeting-notes', 'flowus-trash-restore'],
+  },
   tools: [],
   ...overrides,
 });
@@ -268,8 +274,9 @@ test('the view model reports the unauthorized state', () => {
     'Scope',
     'Expires',
     'Refresh token',
+    'Write policy',
     'Callback URL',
-    'FlowUs skill',
+    'FlowUs skills',
   ]);
   assert.equal(model.facts[1].value, 'mcp__flowus__*');
 });
@@ -279,7 +286,9 @@ test('the view model shows the callback URI and marks a port fallback', () => {
     statusViewModel(snapshotOf(), t).facts.map((fact) => [fact.key, fact.value]),
   );
   assert.equal(configured.callback, 'http://127.0.0.1:42813/callback');
-  assert.equal(configured.skill, 'yes');
+  assert.equal(configured.policy, 'No confirmation');
+  assert.match(configured.skill, /4 registered/u);
+  assert.match(configured.skill, /flowus-trash-restore/u);
 
   const fallback = Object.fromEntries(
     statusViewModel(
@@ -304,9 +313,27 @@ test('the view model shows the callback URI and marks a port fallback', () => {
 
 test('a host without the skill registry reports the skill as unregistered', () => {
   const facts = Object.fromEntries(
-    statusViewModel(snapshotOf({ skill: { enabled: true, registered: false } }), t).facts.map((fact) => [fact.key, fact.value]),
+    statusViewModel(snapshotOf({ skill: { enabled: true, registered: false, count: 0, names: [] } }), t).facts.map((fact) => [fact.key, fact.value]),
   );
   assert.equal(facts.skill, 'no');
+});
+
+test('the write policy fact names read-only and each approval mode', () => {
+  const factOf = (policy) =>
+    statusViewModel(snapshotOf({ policy }), t).facts.find((fact) => fact.key === 'policy').value;
+  assert.equal(factOf({ readOnly: true, writeApproval: 'off', dangerousTools: [] }), 'Read-only (write tools hidden)');
+  assert.equal(factOf({ readOnly: false, writeApproval: 'dangerous', dangerousTools: [] }), 'Confirm dangerous writes');
+  assert.equal(factOf({ readOnly: false, writeApproval: 'all', dangerousTools: [] }), 'Confirm every write');
+  assert.equal(factOf({ readOnly: false, writeApproval: 'off', dangerousTools: [] }), 'No confirmation');
+});
+
+test('a pre-policy snapshot without policy or skill names still renders', () => {
+  const legacy = snapshotOf();
+  delete legacy.policy;
+  legacy.skill = { enabled: true, registered: true };
+  const facts = Object.fromEntries(statusViewModel(legacy, t).facts.map((fact) => [fact.key, fact.value]));
+  assert.equal(facts.policy, undefined);
+  assert.equal(facts.skill, '1 registered');
 });
 
 test('the view model reports the connected state with its tool count', () => {

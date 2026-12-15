@@ -2,16 +2,18 @@
 
 [English](./README.en.md) | 中文
 
-DeepSeek Harness（DSH）的 FlowUs 集成插件。该插件在宿主进程内完成面向 FlowUs 官方 MCP 服务器（`https://mcp.flowus.cn/message`）的 OAuth 2.1 授权（RFC 9728 元数据发现、RFC 7591 动态客户端注册、PKCE S256），将服务器公布的工具注册为 Agent 原生工具，并提供 `/flowus` 命令与设置面板页面。授权过程不使用静态令牌。
+DeepSeek Harness（DSH）的 FlowUs 集成插件。该插件在宿主进程内完成面向 FlowUs 官方 MCP 服务器（`https://mcp.flowus.cn/message`）的 OAuth 2.1 授权（RFC 9728 元数据发现、RFC 7591 动态客户端注册、PKCE S256），将服务器公布的工具注册为 Agent 原生工具，并提供 `/flowus` 命令、写操作护栏、附件上传与设置面板页面。授权过程不使用静态令牌。
 
 ## 功能范围
 
 - **浏览器授权。** 面向 FlowUs 官方 MCP 服务器完成 OAuth 2.1 授权码流程，回调地址为 `127.0.0.1` 上的 loopback 监听。访问令牌与刷新令牌保存在插件私有状态文件中，由插件自动续期。
 - **原生工具。** 将 FlowUs MCP 服务器公布的工具注册至 DSH 工具注册表，命名规则与 DSH 内置 MCP 桥一致，即 `mcp__flowus__<工具名>`。
-- **`/flowus` 命令。** 提供状态查询、授权、登出、工具列表、直接调用、重连与帮助。
-- **设置面板页面。** 设置面板中的独立 FlowUs 页面：授权与连接状态、服务器版本、工具目录（可按名称或描述搜索，并标注只读/写入），以及授权、重连、登出、刷新操作；凭据路径与授权地址可一键复制，登录等待期间自动轮询，切回标签页时立即刷新。
-- **系统提示词段落。** 将服务器 instructions 与当前工具目录并入系统提示词；未授权时给出明确的操作指引。
-- **随包发布的 FlowUs Skill。** 仓库根目录的 `SKILL.md` 随包发布；宿主提供 `ctx.skills` 时，插件把它注册为运行时 skill（`source: bundled`），因此装好插件后模型即可看到「先查参数、一次一个调用、每个 ID 都要有来源」这套操作规则。项目内同名 skill 优先级更高，可覆盖它。
+- **`/flowus` 命令。** 提供状态查询、授权、登出、工具列表、直接调用、附件上传、重连与帮助。
+- **写操作护栏。** `readOnly` 让写工具不上线并拒绝直接写入；`writeApproval` 通过宿主 `tools/pre-execute` 与审批服务，在覆盖式更新、移动、回收站恢复等「危险写入」（或全部写入）前要求用户确认，补上仅靠提示词约束的缺口。
+- **附件上传通道。** 在输入框附带文件后运行 `/flowus upload <page_id>`，上传事务（申请地址 → 上传字节 → 追加文件块）全部在宿主内完成，上传 URL 与 headers 不进入模型上下文、命令输出或日志。
+- **设置面板页面。** 设置面板中的独立 FlowUs 页面：授权与连接状态、写入策略、随包 Skills、服务器版本、工具目录（可按名称或描述搜索，并标注只读/写入），以及授权、重连、登出、刷新操作；凭据路径与授权地址可一键复制，登录等待期间自动轮询，切回标签页时立即刷新。
+- **系统提示词段落。** 将服务器 instructions、当前工具目录与生效的写入策略并入系统提示词；未授权时给出明确的操作指引。
+- **随包发布的 FlowUs Skills。** 根目录的 `SKILL.md`（操作总则）与 `skills/` 下的三个工作流（周报、会议纪要、回收站与恢复）随包发布；宿主提供 `ctx.skills` 时注册为运行时 skill（`source: bundled`），在 0.3.0 中同时可被模型调用和用户在技能菜单中直接调用。项目内同名 skill 优先级更高，可覆盖它们。
 
 ## 背景
 
@@ -21,8 +23,8 @@ DSH 内置的 `@deepseek-ai/dsh-mcp-client` 支持 `stdio` 与 `streamable-http`
 
 | 项 | 要求 |
 | --- | --- |
-| DSH | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`（见“兼容性”） |
-| Node.js | `>= 22` |
+| DSH | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`（见“兼容性”） |
+| Node.js | 插件自身 `>= 22`；DSH 0.2.2 要求 `>= 24.9.0`，DSH 0.3.0 要求 `^24.22.3 \|\| >=26.13.1` |
 
 ## 安装
 
@@ -43,7 +45,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 的 `minimumReleaseAge` 默认值为 1440 分钟：发布不足 24 小时的版本在解析 `@latest` 时会被跳过，解析结果回退至上一版本，且退出码仍为成功。安装最新发布时应指定确切版本号：
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.2.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.3.0
 ```
 
 ### 从 GitHub 安装
@@ -63,7 +65,7 @@ dsh plugin --profile web add github:BlkSword/dsh-flowus
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. 在 profile 目录中安装（使用相对路径）
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
 ```
 
 > Windows 说明：pnpm 会将 `link:D:/...`、`file:D:/...` 形式的绝对路径按相对路径解析，从而生成指向 `...\profiles\web\D:\...` 的无效链接。因此应先将 tarball 打包至 profile 目录，再使用上述相对 `file:` 说明符。
@@ -74,7 +76,7 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
 
 ## 兼容性
 
-本版本支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`，不支持其他版本。peer 依赖与兼容性记录仅声明这四个版本。
+本版本支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`，不支持其他版本。peer 依赖与兼容性记录仅声明这五个版本。
 
 | DSH 版本 | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -82,18 +84,22 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
 | `0.2.1-alpha.1` | `~4.0.5-alpha.1` | `~3.18.5-alpha.1` |
 | `0.2.1-alpha.2` | `~4.0.5-alpha.1` | `~3.18.5-alpha.1` |
 | `0.2.2-rc.5` | `~4.1.0` | `~3.19.0` |
+| `0.3.0-rc.2` | `~4.2.0` | `~3.20.0` |
 
-peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5`；`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 采用成对范围 `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0` 与 `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0`。上述 `@deepseek-ai/*` 包均由当前 dsh profile 提供，不应另行添加依赖。
+peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2`；`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 采用成对范围 `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` 与 `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`。上述 `@deepseek-ai/*` 包均由当前 dsh profile 提供，不应另行添加依赖。
 
 预发布版本的范围分支是必需项：预发布版本仅在比较符于同一 `major.minor.patch` 上带预发布标识时才满足范围，因此 `~4.0.4` 不接受 `4.0.5-alpha.1`，`0.2.0-rc.2` 亦不接受 `0.2.1-alpha.1`。
 
-**0.2.2 线的适配记录。** 在 `0.2.2-rc.5`（配套 `cordis@4.1.0`、`schemastery@3.19.0`、`dsh-tools@0.2.2-rc.5`）上：两个类型检查程序均通过，离线套件 206 项、203 通过、0 失败、3 项联网跳过（CI 对四个声明版本各跑一遍）。这条线带来三处宿主变化，本版已适配：
+**0.3.0 线的适配记录。** 在 `0.3.0-rc.2`（配套 `cordis@4.2.0`、`schemastery@3.20.0`、`dsh-tools@0.3.0-rc.2`）上：两个类型检查程序均通过，离线套件 254 项、251 通过、0 失败、3 项联网跳过；五个声明版本的类型检查与离线套件全部通过；真实 DSH 0.3.0-rc.2 上完成了 tarball 安装、`dsh web` 启动、设置页（中/英文）与 Plugins 页的无头 Chrome 实测，控制台零错误。这条线带来以下宿主变化，本版已适配：
 
-- `dsh-tools` 把单次调用 `execute({ callId, name, arguments })` 换成批式 `execute({ calls })`，并且要求组合里显式加载执行器插件（`@deepseek-ai/dsh-tool-executor-native`）；否则 `tools.execute()` 与 `systemPrompt.assemble()` 都会以 `TOOL_EXECUTOR_UNAVAILABLE` 拒绝。集成测试自带执行器并对两套契约都做了适配，因此在旧版本上仍然通过。
-- `@deepseek-ai/dsh-skill` 提供 `ctx.skills.register()`，插件的随包 skill 走这条路径注册。
-- `lib/index.js` 依赖的服务类型增强由 `lib/services.d.ts` 引入，入口因此进入类型检查。
+- **路由信任栅栏。** 0.3.0 移除了 `ctx.connection.requestRejection()`；WebServer 路由改为声明 `auth: 'required'`，在 handler 前完成 Host/Origin 与登录认证并把准入的 `peer` 作为第三个参数传入。插件在 0.3.0 上以 `auth: 'required'` 注册路由，并在 handler 中要求 `peer.principal.kind === 'owner'`（只有本机所有者能触发登录/登出/读取状态）；在 0.2.x 上继续调用旧的 `requestRejection`。未授权请求返回 401、跨源返回 403，真实运行已实测。
+- **工具管线。** 原生执行器改名为 `@deepseek-ai/dsh-tool-registry-native`（`setRoot` 取代 `setExecutor`）；`ctx.tools.schemas()` 被移除，`ctx.tools.getAll()` 直接返回定义；`ctx.tools.get()` 在没有选中 root 时会抛 `TOOL_REGISTRY_UNAVAILABLE`（0.2.x 为 `TOOL_EXECUTOR_UNAVAILABLE`），插件的占位检查因此对该错误容错，不再中断工具同步。集成测试按已安装 `dsh-tools` 的版本选择执行器/根注册表，并对两套 dispatch 契约都做了适配。
+- **提示词装配。** 0.3.0 的 `SystemPrompt` 注入 `sessionProjections`、`ToolsService` 注入 `systemPrompt`；插件只消费 section 注册接口，集成测试为前者提供最小替身，使真实服务链路可以激活。
+- **远程执行主机。** 0.3.0 的 `ToolDefinition.host` 声明工具与机器目标的关系；FlowUs 工具是云端调用，因此声明为 `host: 'independent'`，在 SSH/远程执行主机 profile 下不再因「不支持该主机」被拒绝（旧版本忽略该字段）。
+- **兼容性门禁。** 0.3.0 安装时只读 `engines.dsh`（不是 `dsh.compatibility`）；两者以及 peer 范围、CI 矩阵都已同步。Node 要求来自 DSH 本身：0.2.2 要求 `>= 24.9.0`，0.3.0 要求 `^24.22.3 || >=26.13.1`；本地 24.14.0 实测可跑，但 CI 为 0.3.0 单独固定 24.22.3。
+- **客户端半层无需改动。** `lib/client.js` 的 `__ModuleLoader__` 注册、`settings.section` 槽位、`Button/Tag/StateDot/Input` 用法和字典在 0.3.0（React 19、动态 `ui-primitives`）上保持有效；`dsh.client.inject` 列表无需增删。真实浏览器中设置页同时出现在设置侧栏与本插件的 Plugins 页条目中。客户端仍只用 root 相对的 `/flowus/api`，在 Desktop `file://` 或带路径前缀的挂载下不适用（0.2.2 起即如此，非 0.3.0 回归）。
 
-**客户端半层在 0.2.2 上的状态。** `@deepseek-ai/dsh-client-ui-primitives` 不再作为运行时依赖包安装，但 shell 的冻结模块表仍然导出该模块 id（可在 `dsh-web-frontend/dist/assets/index-*.js` 中看到），设置页的 `require` 因此仍能解析。本版据此保留该 id；尚未做一次真实的设置页加载验证，做之前不宣称客户端半层已完全验证。
+**0.2.2 线的适配记录（保留）。** 在 `0.2.2-rc.5` 上本版同样通过两个类型检查程序与离线套件。0.2.2 带来的批式 `execute({ calls })`、显式执行器插件、`ctx.skills.register()` 与服务类型增强继续保留；0.2.2 的客户端半层沿用同一个 `lib/client.js`，未单独做真实浏览器验证。
 
 **仍未声明的新版本。** `0.2.1-alpha.3`／`alpha.4` 保持不声明：宿主半层曾在 alpha.3 上实测通过，客户端半层未验证。
 
@@ -121,7 +127,8 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 | `/flowus login` | 打开浏览器完成授权，并同步工具列表 |
 | `/flowus logout` | 删除令牌，保留动态客户端注册（避免重复注册触发限流） |
 | `/flowus tools` | 列出已注册至模型侧的 FlowUs 工具 |
-| `/flowus call <工具> [JSON]` | 直接调用指定工具，例如 `/flowus call search_pages {"query":"周报"}` |
+| `/flowus call <工具> [JSON]` | 直接调用指定工具，例如 `/flowus call search_pages {"query":"周报"}`；只读模式下拒绝写入工具 |
+| `/flowus upload <page_id>` | 把输入框里附带的文件/图片上传到指定页面（宿主内完成整笔上传事务） |
 | `/flowus reload` | 重新连接并同步工具列表 |
 | `/flowus help` | 显示用法 |
 
@@ -131,6 +138,7 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 
 - **状态指示**：未授权、等待浏览器授权、已授权未连接、已连接（含工具数量）四种状态，使用 `StateDot` 与 `Tag` 呈现。
 - **状态明细**：MCP 地址、工具命名空间、凭据文件路径、授权 scope、令牌过期时间、是否包含刷新令牌、上次同步时间、最近错误。
+- **写入策略与 Skills**：显示 `readOnly` / `writeApproval` 的生效策略，以及已注册的随包 skill 数量与名称。
 - **操作按钮**：登录（未授权时）、重新授权（已授权时）、取消（授权进行中）、重新连接、退出登录、刷新。
 - **工具列表**：当前注册至模型侧的 `mcp__flowus__*` 工具及其简述。
 
@@ -139,6 +147,57 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 上述路由与 DSH 其他 Web 接口一致，先经由连接服务的信任栅栏（Host/Origin 校验与登录令牌 Cookie）：未认证请求直接返回 401，无法读取状态或触发授权。
 
 授权采用先返回后轮询的方式：`POST /flowus/api/login` 立即返回，浏览器授权在后台执行（上限为 `loginTimeoutMs`）；页面在等待期间每 1.5 秒刷新一次状态，因此不会长时间占用 HTTP 请求。
+
+## 写操作护栏
+
+FlowUs 工具里有一半会改数据：`trash_*` / `restore_*` 是软删除，可以恢复；`update_page`、`update_block`、`edit_page_text`、`mutate_database`、`update_database_view`（整字段替换、`page_sort` 全量替换）与 `move_page` 属于覆盖式或结构性修改，FlowUs 侧没有版本历史。两个配置项构成运行时护栏（默认都关闭，不改变现有行为）：
+
+```yaml
+- id: flowus
+  config:
+    readOnly: false
+    writeApproval: dangerous   # off | dangerous | all
+    dangerousTools:
+      - "*update*"
+      - "*mutate*"
+      - "*edit*"
+      - "*move*"
+      - "*trash*"
+      - "*restore*"
+```
+
+- **`readOnly: true`**：写工具（`readOnlyHint !== true` 的工具）不再发布给模型，`/flowus tools` 不再列出；`/flowus call` 调用写工具与 `/flowus upload` 都会被拒绝。设置页与 `/flowus status` 显示「只读」。
+- **`writeApproval: 'dangerous' | 'all'`**：模型发起的写入在 `tools/pre-execute` 阶段被拦下，返回宿主的 `ask` 决策，由 `ctx.approval` 与 Web/Desktop 审批界面处理。`dangerous` 只命中 `dangerousTools` 模式（公开名或原始名、`*` 通配、大小写不敏感，与 `disabledTools` 同一语法；默认覆盖覆盖式更新、移动、回收站恢复等），`all` 命中全部非只读工具。
+- **审批语义**：只有携带 Agent 的模型调用会被询问；`/flowus call` 是用户亲手输入的命令，不弹审批。宿主没有审批通道、或会话策略为 `approvalPolicy: never` 时，`ask` 会确定性拒绝（fail closed，错误码 `APPROVAL_UNAVAILABLE` / `APPROVAL_REJECTED`）；开启前请确认运行环境有审批界面，或改用 `readOnly`。
+- 被拒绝或被取消的调用不会自动重试；系统提示词会提醒模型不要静默重试，而是向用户说明被拦下的操作。
+- 读工具（`readOnlyHint === true`）始终放行；未带 Agent 的独立服务调用不受审批约束（`readOnly` 仍会拒绝写入）。
+
+## 附件上传
+
+FlowUs 的 `flowus_create_file_upload` 返回一次性上传事务（`method`、`upload_url`、`headers`、`oss_name`、`size`），要求 MCP Client 上传字节后再用同一次响应的 `oss_name`/`size` 调 `flowus_append_hosted_file`。插件把这个事务做成一条用户命令：
+
+```
+在输入框附上文件/图片 → /flowus upload <page_id>
+```
+
+1. 命令声明 `input.attachments: true`，宿主把附件作为 `ImageBlock` / `FileBlock` 交给处理器；只有 `upload` 子命令接受附件，其他子命令携带附件会直接报错（不消耗原件）。
+2. 插件经 `ctx.attachments` 读取附件字节（图片走 `readImage`，文件优先 `readFileStream`，必要时回退到 `fileHostPath`），然后顺序执行：`create_file_upload` → 按返回的 `method`/`headers` 把字节上传到 `upload_url` 并要求 2xx → 用同一响应的 `oss_name`/`size` 调 `append_hosted_file`。`size` 与实际字节数不一致、或缺少事务字段时会拒绝继续。
+3. `upload_url` 与 `headers` 只存在于宿主闭包中：不写日志、不进模型上下文、不出现在命令输出和错误文本里；错误信息会把 URL 与 headers 值替换为占位符并截断。
+4. 多附件逐个上传：某个失败不重试，继续处理后续附件；部分成功时输出成功清单与失败原因，全部失败则命令返回错误。`readOnly` 下拒绝上传。
+5. 限制：`uploadMaxBytes` 默认 20 MiB（读取前与读取中都检查），`uploadTimeoutMs` 默认 120 秒且覆盖每个附件的整笔事务；取消信号会中止进行中的上传与后续附件。
+
+## 随包 Skills
+
+宿主提供 `ctx.skills` 时，插件把以下文档注册为运行时 skill（`source: bundled`、`resourceBase` 为不透明描述），装好插件即可使用；项目内同名 skill 优先级更高，可以覆盖任意一个。`publishSkill: false` 关闭全部注册。
+
+| Skill | 用途 |
+| --- | --- |
+| `flowus`（根目录 `SKILL.md`） | 操作总则：先查参数、一次一个调用、每个 ID 都要有来源、写前确认、回收站与恢复语义 |
+| `flowus-weekly-report` | 从页面/数据库收集本周进展，整理成结构化周报，可在确认后写回 FlowUs |
+| `flowus-meeting-notes` | 把会议记录/转写整理成含结论、待办与负责人的 FlowUs 页面 |
+| `flowus-trash-restore` | 安全地回收/恢复页面与块：先读目标、确认父级不在回收站、区分软删除与不可逆覆盖 |
+
+在 0.3.0 中 skill 默认可被模型调用，也出现在用户技能目录/菜单中（`userInvocable` 默认开启）；0.2.x 宿主按各自的 skill 入口展示。
 
 ## 配置
 
@@ -167,8 +226,13 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 | `openBrowser` | `true` | 是否自动打开默认浏览器 |
 | `toolCallTimeoutMs` | `60000` | 单次工具调用超时 |
 | `maxTools` | `128` | 发布工具的数量上限（`0` 表示不限制） |
-| `disabledTools` | `[]` | 不发布给模型的工具；模式匹配公开名或服务器原始名，`*` 为通配（如 `flowus_delete*`） |
-| `publishSkill` | `true` | 把随包的 `SKILL.md` 注册到宿主的 skill 注册表 |
+| `disabledTools` | `[]` | 不发布给模型的工具；模式匹配公开名或服务器原始名，`*` 为通配（如 `flowus_trash*`） |
+| `readOnly` | `false` | 只读模式：写工具不发布，`/flowus call` 写入与 `/flowus upload` 被拒绝 |
+| `writeApproval` | `off` | 写前确认：`off`、`dangerous`（只拦 `dangerousTools` 命中项）或 `all`（全部非只读工具）；经宿主审批界面确认 |
+| `dangerousTools` | `["*update*","*mutate*","*edit*","*move*","*trash*","*restore*"]` | `writeApproval: dangerous` 的模式列表；匹配公开名或原始名，`*` 为通配 |
+| `uploadMaxBytes` | `20971520`（20 MiB） | `/flowus upload` 单个附件允许读取/上传的最大字节数 |
+| `uploadTimeoutMs` | `120000` | 单个附件整笔上传事务（申请地址 → 上传字节 → 追加文件块）的超时 |
+| `publishSkill` | `true` | 把随包的 `SKILL.md` 与 `skills/` 工作流注册到宿主的 skill 注册表 |
 | `maxResultChars` | `32000` | 单次工具结果转发给模型的字符上限，超出时保留首尾并注明省略量（`0` 表示不限制） |
 | `deferToolLoading` | `false` | 以「延迟加载」发布 FlowUs 工具：在支持该能力的路由上，schema 以 `defer_loading` 声明而不进入常驻上下文；不支持的路由会自动忽略该标记 |
 | `maxInstructionChars` | `32000` | 服务器 instructions 进入系统提示词前的字符上限，超出部分截断并在日志中提示（`0` 表示不限制） |
@@ -181,6 +245,9 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 - `logout` 仅清除令牌与 verifier，保留动态客户端注册。注册端点限流较严格（实测响应头 `X-RateLimit-Limit: 3`），复用注册可避免重复登录时触发限流。
 - 涉及的网络端点：`mcp.flowus.cn`（资源元数据与 MCP 数据面）、`api.flowus.cn`（授权、令牌、注册）。
 - 撤销授权：先在 FlowUs 侧撤销该应用授权，再于本地执行 `/flowus logout`。
+- **设置页路由鉴权。** 0.3.0 上路由以 `auth: 'required'` 注册，host 先做 Host/Origin 与登录认证，handler 再要求准入 peer 是本地 owner（`principal.kind === 'owner'`）；0.2.x 上由 `ctx.connection.requestRejection` 完成同样的信任栅栏与认证。实测同源 200、无会话 401、跨源 403。
+- **上传事务不泄露。** `/flowus upload` 的 `upload_url` 与 `headers` 仅存在于宿主闭包；错误文本会把 URL 与 header 值替换为占位符并截断，日志只记录文件名、字节数与结果。上传成功后模型只看到文件名、大小与 block id。
+- **写操作护栏。** `writeApproval` 的 `ask` 走 DSH 自身审批通道并写入会话审计；无审批通道或 `approvalPolicy: never` 时默认拒绝（fail closed）。`readOnly` 在发布层与执行层双重拦截。
 
 ## 实现
 
@@ -203,14 +270,16 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 - **会话自愈。** 服务器遗忘会话时（JSON-RPC `-32001`，或会话端点 404），插件自动重连一次、重新注册工具列表并重放当前调用，无需人工执行 `/flowus reload`。
 - **瞬时故障退避。** `mcp.flowus.cn` 前面的 nginx 会给出秒级的 503 窗口（实测：所有 MCP 端点同时 503，8 秒后恢复正常）。这类网关拒绝会以指数退避 + 抖动重放（最多 3 次，500ms 起、8s 封顶）；可能已被处理的模糊失败（500/429/连接重置）只对只读工具重放，写操作永不因插件自身重试而重复执行。同步失败后还会自动补试（5s / 15s / 60s），与 DSH 自带 MCP 桥的重连行为一致。
 - **错误脱敏。** SDK 会把响应正文整段塞进错误信息，因此对外（状态快照、设置页、`/flowus status`、模型看到的工具错误）只给出一句短文本：已知状态码转成人话、剥掉标记、压掉空白并截断到 200 字符，网关 HTML 原文只进日志。快照另带 `lastErrorKind`，设置页与 `/flowus status` 会标明「暂时性，插件会自动重试」。
-- **结果上界与调用卡片。** 单个结果转发给模型前按 `maxResultChars` 截断：保留首尾并注明省略了多少字符，结构化内容同样受限，超大内联负载（base64 图片/blob）在保存的原始块中以大小占位。每个工具还提供调用卡片：`kind` 区分读取/搜索与写入，标题给出本次调用的对象。
+- **结果上界与调用卡片。** 单个结果转发给模型前按 `maxResultChars` 截断：保留首尾并注明省略了多少字符，结构化内容同样受限，超大内联负载（base64 图片/blob）在保存的原始块中以大小占位。每个工具仍提供 `presentCall` 调用卡片（`kind` 区分读取/搜索与写入，标题给出本次调用的对象）；注意 0.3.0 的内置 Web Client 不消费 `presentCall`/`presentResult`，Web 专用卡片需要走 `tool.call.toolview` 客户端扩展（尚未实现）。
 - **调用串行化。** FlowUs 服务端限制同一 MCP 会话同时仅允许一个工具调用（并发调用返回 JSON-RPC `-32002`）。插件在会话内以串行队列执行调用，并对并发拒绝执行有限次退避重试，因此模型并行发起多个只读调用不会失败（验证结果：5 个并发调用全部成功）。
 - **命名冲突。** 若 `mcp__flowus__*` 已被其他插件占用，则该次同步整体拒绝，不产生部分发布。
 - **回调校验。** 回调监听只接受 `GET`，并要求唯一且匹配的 `state`（常量时间比较）；不满足者只作答、不结束登录，因此本机任意进程或页面无法取消进行中的授权。监听地址强制为 loopback（RFC 8252 §7.3），帮助页回显的服务器文本经转义并截断。
 - **凭据绑定。** 存储的凭据记录其所属资源 URL；当配置的 `serverUrl` 指向另一资源时，插件拒绝出示令牌并提示重新授权，而不会把 FlowUs 令牌发给第三方端点。
-- **工具可见性。** `disabledTools` 在发布前按模式过滤一整代工具，公开名与服务器原始名都参与匹配，`*` 为通配；过滤发生在 `maxTools` 截断之前，被隐藏的工具在日志中逐个列出。这让「只读工作区」不再需要靠 `maxTools` 切断工具表。
-- **随包 Skill。** 宿主提供 `ctx.skills` 时，插件把包内的 `SKILL.md` 注册为运行时 skill（`source: bundled`、`resourceBase` 为不透明描述）；注册失败、宿主没有 skill 服务或注册表拒绝重复名，都只记日志，绝不影响工具加载。
-- **设置页实现。** 宿主侧通过 `ctx.webServer.register` 注册 `/flowus/api/*`；客户端侧为 `window.__ModuleLoader__` 形式的 classic script（`lib/client.js`，无需构建步骤），注册至 `settings.section` 槽位；两侧通过 `fetch` 与 JSON 快照通信，未引入自定义 RPC 协议。
+- **工具可见性。** `disabledTools` 与 `readOnly` 在发布前按模式过滤一整代工具，公开名与服务器原始名都参与匹配，`*` 为通配；过滤发生在 `maxTools` 截断之前，被隐藏的工具在日志中逐个列出。这让「只读工作区」不再需要靠 `maxTools` 切断工具表。
+- **写操作护栏。** `readOnly` 在发布层隐藏写工具，并在 `tools/pre-execute` 对漏网写入返回 `deny`；`writeApproval` 对模型发起的命中写入返回 `ask`，由宿主审批服务处理。两个开关默认关闭；设置页与 `/flowus status` 显示当前生效策略。
+- **附件上传。** `/flowus upload <page_id>` 在宿主内完成 `create_file_upload` → 字节上传 → `append_hosted_file` 的整笔事务；上传地址与 headers 不离开宿主闭包，错误文本做脱敏，字节数与事务 `size` 不一致时拒绝追加。附件读取走 `ctx.attachments`，不读取任意本地路径。
+- **随包 Skills。** 宿主提供 `ctx.skills` 时，插件把根 `SKILL.md` 与 `skills/` 下的三个工作流注册为运行时 skill（`source: bundled`、`resourceBase` 为不透明描述）；单个注册失败、宿主没有 skill 服务或注册表拒绝重复名，都只记日志，绝不影响其余 skill 与工具加载。
+- **设置页实现与鉴权。** 宿主侧通过 `ctx.webServer.register` 注册 `/flowus/api/*`；0.3.0 上路由声明 `auth: 'required'` 并由 handler 校验准入 peer 为本地 owner，0.2.x 上沿用 `connection.requestRejection`。客户端侧为 `window.__ModuleLoader__` 形式的 classic script（`lib/client.js`，无需构建步骤），注册至 `settings.section` 槽位；两侧通过 `fetch` 与 JSON 快照通信，未引入自定义 RPC 协议。
 
 ## 开发与测试
 
@@ -218,15 +287,15 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 
 ```powershell
 npm ci --ignore-scripts --legacy-peer-deps                    # 按锁文件安装（含 typescript / @types/node）
-npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.2.2-rc.5
+npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.3.0-rc.2
 npm run link-runtime                                          # 逐包软链到上面这份运行时
 
-npm run check                                                 # 两个类型检查程序 + 离线套件：206 项用例，203 项通过，3 项联网用例跳过
+npm run check                                                 # 两个类型检查程序 + 离线套件：254 项用例，251 项通过，3 项联网用例跳过
 npm audit                                                     # 有锁文件后才能审计依赖
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：3 项
 ```
 
-> **链接方式与顺序。** `scripts/link-runtime-packages.mjs` 为每个 `@deepseek-ai/*` 包各建一条软链（Windows 用 junction），而不是把整个 scope 目录链成一个。实测差别：`npm install` 会删掉逐包软链本身、但**保留**其指向的真实包；整目录 junction 则会让 npm 穿过链接删掉运行时里的包（本仓库被这样毁过一次）。顺序上仍是**先跑完所有 npm 命令、再链接**；链接之后任何 npm/pnpm 命令都要重跑 `npm run link-runtime`。
+> **链接方式与顺序。** `scripts/link-runtime-packages.mjs` 为每个 `@deepseek-ai/*` 包各建一条软链（Windows 用 junction），而不是把整个 scope 目录链成一个。实测差别：`npm install` 会删掉逐包软链本身、但**保留**其指向的真实包；整目录 junction 则会让 npm 穿过链接删掉运行时里的包（本仓库被这样毁过一次）。顺序上仍是**先跑完所有 npm 命令、再链接**；链接之后任何 npm/pnpm 命令都要重跑 `npm run link-runtime`。需要在 0.2.x 与 0.3.x 运行时之间来回切换时，脚本会删除上一个运行时留下、本次不再需要的软链（只删软链，不删真实目录），避免旧版本独有包污染解析。
 
 测试构成：
 
@@ -235,8 +304,10 @@ $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：
 | `tests/tool-names.test.js` | 工具命名契约（与官方 MCP 桥一致） |
 | `tests/version.test.js` | 版本与包名只来自 `package.json`；声明矩阵与 `engines.dsh` 一致 |
 | `tests/tool-filter.test.js` | `disabledTools` 模式匹配（通配、字面量、大小写）与一代工具的分区 |
-| `tests/skill.test.js` | 随包 `SKILL.md` 的 frontmatter 解析、注册载荷与各种失败态的兜底 |
-| `tests/command-grammar.test.js` | `/flowus` 语法解析 |
+| `tests/skill.test.js` | 随包 `SKILL.md` 与 `skills/` 工作流的解析、多 skill 注册/释放、重复名与失败态兜底 |
+| `tests/command-grammar.test.js` | `/flowus` 语法解析（含 `upload <page_id>`） |
+| `tests/tool-policy.test.js` | 写操作护栏决策：只读拦截、危险模式匹配、全部写入审批、无 Agent 与读工具放行 |
+| `tests/upload.test.js` | 附件读取（图片/文件/回退/上限/取消）与上传事务（create → 存储上传 → append、事务校验、脱敏、超时、部分失败继续） |
 | `tests/store.test.js` | 状态文件的原子写入（宿主原语与本地回退）、跨实例串行、损坏隔离与残留清理 |
 | `tests/oauth-provider.test.js` | `OAuthClientProvider` 语义、issuer 绑定（凭据不跨授权服务器出示）与状态裁剪 |
 | `tests/callback-server.test.js` | 回调校验（state、code、error、端口回退、abort） |
@@ -244,28 +315,29 @@ $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：
 | `tests/browser.test.js` | 不依赖 shell 的浏览器启动与候选回退 |
 | `tests/tool-bridge.test.js` | MCP JSON Schema 至 DSH 参数 DSL 的转换与输出契约（以 DSH 自身的 schema 编译器校验） |
 | `tests/text-bound.test.js` | 结果与 instructions 的截断边界：保留首尾、注明省略量、不劈开代理对、`0` 表示不限制 |
-| `tests/http-api.test.js` | 设置页宿主 API：信任栅栏、方法校验、`{ ok, snapshot }` 封装与错误路径 |
-| `tests/client-bundle.test.js` | 浏览器半：`__ModuleLoader__` 注册契约、中英文字典键一致性、槽位注册、与宿主路由的路径交叉校验、视图模型分支与完整渲染 |
+| `tests/http-api.test.js` | 设置页宿主 API：`auth: 'required'` 路由、owner peer 校验、旧式 guard、方法校验、`{ ok, snapshot }` 封装与错误路径 |
+| `tests/client-bundle.test.js` | 浏览器半：`__ModuleLoader__` 注册契约、中英文字典键一致性、槽位注册、与宿主路由的路径交叉校验、写入策略/Skills 视图模型、完整渲染与旧快照兼容 |
 | `tests/mcp-session.test.js` | 结果归一化、并发拒绝识别、串行队列（顺序、并发上限、失败不影响后续）与授权错误分类 |
-| `tests/plugin-apply.test.js` | 真实 cordis 上下文中的装载、命令面与释放 |
-| `tests/plugin-real-services.test.js` | 装载真实的 `ToolRuntime`、宿主执行器、`CommandRuntime`、`SystemPrompt`：命令注册、提示词段落组装、工具注册与完整执行管线（参数校验、输出契约、错误路径），并对 0.2.2 前后的两套 dispatch 契约都做了适配 |
+| `tests/plugin-apply.test.js` | 真实 cordis 上下文中的装载、配置默认值与校验、命令面（含附件限制与 upload 错误路径）、多 skill 注册与释放 |
+| `tests/plugin-real-services.test.js` | 装载真实的 `ToolRuntime`、宿主工具根注册表（0.3.0）/执行器（0.2.x）、`CommandRuntime`、`SystemPrompt`：命令注册、提示词段落组装、工具注册与完整执行管线（参数校验、输出契约、错误路径），并对 0.2.2 前后与 0.3.0 的 dispatch 契约都做了适配 |
 | `tests/flowus-live.test.js` | 真实端点的元数据发现、PKCE 授权 URL 与未授权连接的错误映射 |
 
 源码修改后的本地分发方式：
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.2.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
 ```
 
 正式发布参见“发布”。
 
 ### 在另一运行时上验证
 
-测试通过 `node_modules\@deepseek-ai` 这一 junction 解析 `@deepseek-ai/*`。更换运行时进行验证时，将该 junction 指向目标版本的包目录，并在仓库副本上重新执行 `node --test` 与联网冒烟测试。两个版本差异需注意：
+测试通过 `node_modules\@deepseek-ai` 下的逐包软链解析 `@deepseek-ai/*`。更换运行时进行验证时，用 `node scripts/link-runtime-packages.mjs <path-to-dsh>` 指向目标版本（脚本会清理上一个运行时留下、本次不需要的软链），然后重新执行 `npm run typecheck` 与 `node --test`。各版本差异需注意：
 
-- **依赖布局。** `0.2.0-rc.2` 与 `0.2.2-rc.5` 将依赖嵌套于 `<dsh>\node_modules\@deepseek-ai\...`；`0.2.1-alpha.1` 与 `0.2.1-alpha.2` 则提升至 `<runtime>\node_modules\@deepseek-ai\...`，不存在嵌套目录。任何假定单一布局的脚本均需保留回退逻辑（`scripts/link-runtime-packages.mjs` 已内置）。
+- **依赖布局。** `0.2.0-rc.2` 与 `0.2.2-rc.5` 将依赖嵌套于 `<dsh>\node_modules\@deepseek-ai\...`；`0.2.1-alpha.1`、`0.2.1-alpha.2` 与 `0.3.0-rc.2` 提升至 `<runtime>\node_modules\@deepseek-ai\...`，不存在嵌套目录。脚本已内置两种布局的回退。
 - **`./invariant` 子路径已移除。** `@deepseek-ai/dsh-tools/invariant`、`dsh-commands/invariant`、`dsh-system-prompt/invariant`（及其 `lib/invariant.js`）在 `0.2.0-rc.2` 中存在，自 `0.2.1-alpha.1` 起被移除。本插件仅从包根导入，不应新增此类深层路径引用。
+- **0.3.0 的 Node 下限。** 0.3.0 声明 `^24.22.3 || >=26.13.1`；CI 为它单独固定 Node 24.22.3，其余版本仍用 Node 22。本地 24.14.0 也能通过测试与启动（仅 npm 引擎警告），但不应据此降低下限。
 
 ## 发布
 
@@ -302,7 +374,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 
 ```powershell
 git push origin main
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 `dsh plugin add` 是唯一受支持的安装路径：加载器从 profile 的 `node_modules` 解析该包，客户端半由包内 `exports["./client"]` 提供。
@@ -314,7 +386,11 @@ git push origin v0.2.0
 | `/flowus` 命令不存在 | 插件未加载。确认 `dsh.profile.bundles` 包含 `@blksword/dsh-flowus`，随后重启 `dsh web` |
 | 设置面板中没有 FlowUs 页面 | 原因同上：客户端入口图在启动时组装。重启 `dsh web` 并刷新浏览器页面 |
 | 设置页操作返回 401 | 页面请求需携带登录 Cookie。请使用 `dsh web` 输出的、含 `?token=` 的地址打开 GUI |
-| 授权完成后没有工具 | 执行 `/flowus reload`，再查看 `/flowus status` 或设置页中的错误信息 |
+| 设置页操作返回 403 | 0.3.0 上设置 API 只允许本地 owner peer；不要从跨源页面或共享视图访问，用本机浏览器打开设置页 |
+| 写入被拒绝（`APPROVAL_UNAVAILABLE` / `APPROVAL_REJECTED`） | 当前会话没有审批通道（headless/CI）或 `approvalPolicy` 为 `never`。关闭 `writeApproval`、改用 `readOnly`，或在带审批界面的 Web/Desktop 会话中使用 |
+| 授权完成后没有工具 | 执行 `/flowus reload`，再查看 `/flowus status` 或设置页中的错误信息；若开了 `readOnly` 或 `disabledTools`，写工具本来就不会发布 |
+| `/flowus upload` 提示没有附件 | 先在输入框附上文件/图片，再发送 `/flowus upload <page_id>`；只有 `upload` 子命令接受附件，其他子命令携带附件会被拒绝 |
+| `/flowus upload` 失败 | 查看失败清单里的短错误；超出 `uploadMaxBytes` / `uploadTimeoutMs` 或 FlowUs 存储拒绝都会显示状态码。上传 URL 与 headers 被刻意隐藏，不会打印 |
 | 端口 42813 被占用 | 插件会改用临时端口，并在日志、`/flowus login` 输出与设置页中明确标注「端口已回退」。重定向地址随端口变化，因此本次必须重新注册客户端（可能触及注册限流）。建议在配置中指定其他固定 `callbackPort` |
 | 注册被限流（`too_many_requests`） | 稍后重试授权。插件复用已注册客户端，通常仅需注册一次 |
 | 浏览器未打开 | 命令输出与设置页均会显示授权 URL，可手动打开 |
@@ -324,9 +400,13 @@ git push origin v0.2.0
 
 - 图片、音频等富内容块不内联渲染，以占位文本呈现。FlowUs 的工具以文本与 JSON 为主。
 - 不支持 MCP 任务扩展：`execution.taskSupport === "required"` 的工具将被跳过，并在日志中说明原因。
-- 不注册 MCP resources 与 prompts；本插件的范围为工具、命令与设置页。
-- 设置页仅提供状态展示与授权、连接操作；不提供逐工具的交互式开关，工具可见性通过 `disabledTools`、`maxTools` 与命名冲突保护在配置层决定。
-- 随包 skill 依赖宿主的 `ctx.skills.register()`；没有该服务的宿主上插件照常工作，只是模型看不到这份操作手册。
+- 不注册 MCP resources 与 prompts；本插件的范围为工具、命令、写操作护栏、附件上传与设置页。
+- 设置页仅提供状态展示与授权、连接操作；不提供逐工具的交互式开关，工具可见性与写入策略通过 `disabledTools`、`maxTools`、`readOnly`、`writeApproval` 在配置层决定。
+- `writeApproval` 依赖宿主审批通道；headless/CI 等没有审批界面的组合会 fail closed（拒绝写入），请改用 `readOnly` 或关闭该开关。
+- `/flowus upload` 只接受 composer 附件（不读取任意本地路径，也不提供模型可直接调用的上传工具）；一次命令写一个目标页面，附件按顺序上传，暂不支持从 FlowUs 导出到工作区。
+- 0.3.0 的内置 Web Client 不消费 `presentCall`/`presentResult`；Web 端专用工具卡片需要注册 `tool.call.toolview`，本版尚未实现。
+- 设置页使用 root 相对的 `/flowus/api`，在 Desktop `file://` 或带路径前缀的挂载下不可用（自 0.2.2 起如此）。
+- 随包 skill 依赖宿主的 `ctx.skills.register()`；没有该服务的宿主上插件照常工作，只是模型看不到这些操作手册。
 - 首次授权必须由用户在浏览器中确认，这是 OAuth 授权码流程的固有要求。
 
 ## 目录结构
@@ -339,21 +419,24 @@ dsh-flowus/
 ├─ locale/               # 插件列表中的显示名与简介（en/zh）
 │  ├─ en.json
 │  └─ zh.json
+├─ skills/               # 随包工作流 skills（weekly-report / meeting-notes / trash-restore）
 ├─ lib/
 │  ├─ index.js           # 插件入口：Config、apply、工具发布、/flowus 命令、提示词段落、设置页路由
-│  ├─ http-api.js        # 设置页宿主 JSON API（/flowus/api/*，经连接信任栅栏）
+│  ├─ http-api.js        # 设置页宿主 JSON API（/flowus/api/*；0.3.0 auth:required + owner peer，0.2.x requestRejection）
 │  ├─ client.js          # 浏览器半：__ModuleLoader__ bundle，注册设置页
 │  ├─ login.js           # 两段式授权码流程编排
 │  ├─ oauth-provider.js  # SDK 的 OAuthClientProvider 实现与令牌摘要、过期判断
 │  ├─ callback-server.js # 一次性 loopback 回调监听
 │  ├─ browser.js         # 不依赖 shell 的浏览器启动（含 Windows 候选回退）
 │  ├─ mcp-session.js     # MCP 会话：连接、发现、调用与结果归一化
-│  ├─ tool-bridge.js     # MCP JSON Schema 至 DSH defineTool 定义的转换
+│  ├─ tool-bridge.js     # MCP JSON Schema 至 DSH defineTool 定义的转换（含 host: independent）
 │  ├─ tool-names.js      # mcp__<server>__<raw> 命名契约
-│  ├─ command-grammar.js # /flowus 语法解析
+│  ├─ command-grammar.js # /flowus 语法解析（含 upload）
 │  ├─ store.js           # 私有状态文件（原子写入、串行化）
-│  ├─ skill.js           # 随包的 SKILL.md 注册为运行时 skill
+│  ├─ skill.js           # 随包 SKILL.md + skills/ 工作流注册为运行时 skill
 │  ├─ tool-filter.js     # 工具可见性：disabledTools 匹配与分区
+│  ├─ tool-policy.js     # 写操作护栏：readOnly / writeApproval 决策
+│  ├─ upload.js          # 附件读取与 FlowUs 上传事务（create → 字节上传 → append）
 │  ├─ version.js         # 版本唯一来源（读取 package.json）
 │  └─ services.d.ts      # 宿主服务的类型增强引用（仅类型检查）
 ├─ types/browser-shims/  # 浏览器半的类型替身（react / primitives / window）

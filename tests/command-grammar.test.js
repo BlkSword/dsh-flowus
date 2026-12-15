@@ -39,6 +39,16 @@ test('call rejects non-object or malformed JSON with usage-shaped help', () => {
   }
 });
 
+test('upload takes exactly one page id', () => {
+  assert.deepEqual(parseFlowusCommand('upload 1234-abcd'), { kind: 'upload', pageId: '1234-abcd' });
+  assert.deepEqual(parseFlowusCommand('  UPLOAD  2222  '), { kind: 'upload', pageId: '2222' });
+  for (const input of ['upload', 'upload one two']) {
+    const parsed = parseFlowusCommand(input);
+    assert.equal(parsed.kind, 'help', input);
+    assert.match(parsed.reason, /upload needs|upload takes exactly/u);
+  }
+});
+
 test('unknown verbs are reported, never thrown', () => {
   const parsed = parseFlowusCommand('frobnicate');
   assert.equal(parsed.kind, 'help');
@@ -46,7 +56,8 @@ test('unknown verbs are reported, never thrown', () => {
 });
 
 test('usage text names every supported subcommand', () => {
-  for (const verb of ['status', 'login', 'logout', 'tools', 'call', 'reload', 'help']) {
+  for (const verb of ['status', 'login', 'logout', 'tools', 'call', 'upload', 'reload', 'help']) {
     assert.ok(USAGE.includes(verb), verb);
   }
+  assert.match(USAGE, /attached in the composer/u);
 });
