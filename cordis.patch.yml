@@ -25,3 +25,5 @@
         disabledTools: []
         # Register the SKILL.md and skills/ workflows that ship with this package.
         publishSkill: true
+        # Register the server with the host's shared MCP resource tools.
+        publishResources: true

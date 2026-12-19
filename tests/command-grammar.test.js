@@ -49,6 +49,21 @@ test('upload takes exactly one page id', () => {
   }
 });
 
+test('prompt lists without a name or takes one name and optional JSON arguments', () => {
+  assert.deepEqual(parseFlowusCommand('prompt'), { kind: 'prompt', args: {} });
+  assert.deepEqual(parseFlowusCommand('prompt flowus-api-overview'), { kind: 'prompt', name: 'flowus-api-overview', args: {} });
+  assert.deepEqual(parseFlowusCommand('prompt flowus-operation-guide {"toolName":"flowus_create_page"}'), {
+    kind: 'prompt',
+    name: 'flowus-operation-guide',
+    args: { toolName: 'flowus_create_page' },
+  });
+  for (const input of ['prompt name [1]', 'prompt name {oops}', 'prompt name "text"']) {
+    const parsed = parseFlowusCommand(input);
+    assert.equal(parsed.kind, 'help', input);
+    assert.match(parsed.reason, /JSON object|not valid JSON/u);
+  }
+});
+
 test('unknown verbs are reported, never thrown', () => {
   const parsed = parseFlowusCommand('frobnicate');
   assert.equal(parsed.kind, 'help');
@@ -56,7 +71,7 @@ test('unknown verbs are reported, never thrown', () => {
 });
 
 test('usage text names every supported subcommand', () => {
-  for (const verb of ['status', 'login', 'logout', 'tools', 'call', 'upload', 'reload', 'help']) {
+  for (const verb of ['status', 'login', 'logout', 'tools', 'call', 'upload', 'prompt', 'reload', 'help']) {
     assert.ok(USAGE.includes(verb), verb);
   }
   assert.match(USAGE, /attached in the composer/u);

@@ -23,7 +23,7 @@ The DSH package `@deepseek-ai/dsh-mcp-client` supports `stdio` and `streamable-h
 
 | Item | Requirement |
 | --- | --- |
-| DSH | `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5` or `0.3.0-rc.2` (see Compatibility) |
+| DSH | `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2` or `0.3.0-rc.3` (see Compatibility) |
 | Node.js | The plugin itself needs `>= 22`; DSH 0.2.2 requires `>= 24.9.0` and DSH 0.3.0 requires `^24.22.3 \|\| >=26.13.1` |
 
 ## Installation
@@ -45,7 +45,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 applies `minimumReleaseAge`, which defaults to 1440 minutes: a version published less than 24 hours ago is skipped when `@latest` is resolved, the resolution falls back to the previous version, and the exit code still reports success. To install a recent release, name the exact version:
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.3.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.4.0
 ```
 
 ### From GitHub
@@ -65,7 +65,7 @@ This path has been verified end to end: pnpm resolves the git dependency, the bu
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. Install from the profile directory (relative specifier)
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 ```
 
 > Windows note: pnpm interprets absolute `link:D:/...` and `file:D:/...` specifiers as relative paths and creates an invalid link pointing at `...\profiles\web\D:\...`. Pack the tarball into the profile directory first, then use the relative `file:` specifier shown above.
@@ -76,7 +76,7 @@ Restart `dsh web` and reload the browser page. The client entry graph (`window._
 
 ## Compatibility
 
-This release supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5` and `0.3.0-rc.2`, and no other versions. The peer dependencies and the compatibility record name exactly those five releases.
+This release (0.4.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2` and `0.3.0-rc.3`, and no other versions. The peer dependencies and the compatibility record name exactly those six releases.
 
 | DSH release | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -85,12 +85,15 @@ This release supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2
 | `0.2.1-alpha.2` | `~4.0.5-alpha.1` | `~3.18.5-alpha.1` |
 | `0.2.2-rc.5` | `~4.1.0` | `~3.19.0` |
 | `0.3.0-rc.2` | `~4.2.0` | `~3.20.0` |
+| `0.3.0-rc.3` | `~4.2.0` | `~3.20.0` |
 
-The `@deepseek-ai/dsh-*` peer dependencies use one exact-version disjunction, `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2`, while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` use the paired ranges `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` and `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`. Every `@deepseek-ai/*` package is provided by the active dsh profile and must not be added as a separate dependency.
+The `@deepseek-ai/dsh-*` peer dependencies use one exact-version disjunction, `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.3` (`dsh-mcp-resources` is an optional peer new in 0.4.0), while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` use the paired ranges `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` and `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`. Every `@deepseek-ai/*` package is provided by the active dsh profile and must not be added as a separate dependency.
 
 The prerelease range clauses are required rather than cosmetic: a prerelease version satisfies a range only when a comparator carries a prerelease identifier on the same `major.minor.patch`, so `~4.0.4` does not accept `4.0.5-alpha.1`, and `0.2.0-rc.2` does not accept `0.2.1-alpha.1`.
 
-**Adapting to the 0.3.0 line.** On `0.3.0-rc.2` (with `cordis@4.2.0`, `schemastery@3.20.0`, `dsh-tools@0.3.0-rc.2`) both typecheck programs pass and the offline suite reports 254 tests, 251 passed, 0 failed and 3 live tests skipped; typecheck and the offline suite pass on all five declared releases; on a real DSH 0.3.0-rc.2, a packed tarball installed without an exemption, `dsh web` booted, and the settings page (Chinese and English) plus the Plugins page were exercised in headless Chrome with zero console errors. That line brought the following host changes, all handled here:
+**What 0.4.0 adds.** MCP resources through the host's shared `list_mcp_resources` / `read_mcp_resource` tools (on by default; `publishResources: false` opts out), MCP prompts through the human-invoked `/flowus prompt [name] [jsonArgs]`, and FlowUs tool-call cards in the Web client (`tool.call.toolview` entries for every `mcp__flowus__*` tool, with result meta produced by `buildPresentationMeta`). Compatibility widens from 0.3.0-rc.2 to 0.3.0-rc.3, which is also in the CI matrix (Node 24.22.3). Resource and prompt paths are covered by offline tests only; no live FlowUs workspace was exercised for this release.
+
+**Adapting to the 0.3.0 line (retained).** On `0.3.0-rc.2` (with `cordis@4.2.0`, `schemastery@3.20.0`, `dsh-tools@0.3.0-rc.2`) both typecheck programs pass and the offline suite reports 254 tests, 251 passed, 0 failed and 3 live tests skipped; typecheck and the offline suite pass on all five declared releases; on a real DSH 0.3.0-rc.2, a packed tarball installed without an exemption, `dsh web` booted, and the settings page (Chinese and English) plus the Plugins page were exercised in headless Chrome with zero console errors. That line brought the following host changes, all handled here:
 
 - **Route trust fence.** 0.3.0 removed `ctx.connection.requestRejection()`; WebServer routes now declare `auth: 'required'`, admission (Host/Origin plus login authentication) runs before the handler, and the admitted `peer` arrives as the handler's third argument. On 0.3.0 the plugin registers its routes with `auth: 'required'` and requires `peer.principal.kind === 'owner'` in the handler (only the local owner may start a login, sign out or read status); on 0.2.x it keeps calling the legacy `requestRejection`. An unauthenticated request receives 401 and a cross-origin request 403, both measured on the live runtime.
 - **Tool pipeline.** The native executor was renamed to `@deepseek-ai/dsh-tool-registry-native` (`setRoot` replaces `setExecutor`); `ctx.tools.schemas()` was removed and `ctx.tools.getAll()` returns the definitions directly; `ctx.tools.get()` throws `TOOL_REGISTRY_UNAVAILABLE` while no root is selected (0.2.x threw `TOOL_EXECUTOR_UNAVAILABLE`), so the squatter check tolerates that error instead of aborting tool synchronization. The integration suite chooses the executor/root registry by the installed `dsh-tools` version and drives both dispatch contracts.
@@ -129,6 +132,7 @@ Once authorization has completed, FlowUs tasks can be requested from the agent i
 | `/flowus tools` | Lists the FlowUs tools registered for the model |
 | `/flowus call <tool> [json]` | Invokes one tool directly, for example `/flowus call search_pages {"query":"weekly report"}`; write tools are refused in read-only mode |
 | `/flowus upload <page_id>` | Uploads the files/images attached in the composer to one page (the whole transaction runs in the host) |
+| `/flowus prompt [name] [jsonArgs]` | Lists the server's prompts or shows one prompt's text (optional flat JSON string arguments); prompt text is read on demand and never injected into the model automatically |
 | `/flowus reload` | Reconnects and re-synchronizes the tool list |
 | `/flowus help` | Usage |
 
@@ -137,7 +141,7 @@ Once authorization has completed, FlowUs tasks can be requested from the agent i
 The plugin contributes a dedicated page to the settings panel through the `settings.section` slot (`id: flowus`). The page reports state and performs the authorization-related operations:
 
 - **State indicator.** Not authorized, waiting for the browser, authorized but not connected, or connected (with the tool count), rendered with `StateDot` and `Tag`.
-- **State details.** MCP endpoint, tool namespace, credential-file path, granted scope, token expiry, whether a refresh token is stored, last synchronization time and the most recent error.
+- **State details.** MCP endpoint, tool namespace, credential-file path, granted scope, token expiry, whether a refresh token is stored, last synchronization time and the most recent error. `/flowus status` also reports MCP resource and prompt capability and the number of discovered resources.
 - **Write policy and skills.** The effective `readOnly` / `writeApproval` policy, plus the number and names of registered bundled skills.
 - **Actions.** Sign in (when unauthorized), re-authorize (when authorized), cancel (while an authorization is in progress), reconnect, sign out and refresh.
 - **Tool list.** The `mcp__flowus__*` tools currently registered for the model, with their short descriptions.
@@ -233,6 +237,7 @@ Configuration is supplied by a profile patch layer (`$DSH_HOME/profiles/web/cord
 | `uploadMaxBytes` | `20971520` (20 MiB) | Largest attachment `/flowus upload` reads and uploads, in bytes |
 | `uploadTimeoutMs` | `120000` | Deadline for one attachment's whole upload transaction (request URL → upload bytes → append file block) |
 | `publishSkill` | `true` | Register the shipped `SKILL.md` and the `skills/` workflows with the host's skill registry |
+| `publishResources` | `true` | Register the FlowUs server with the host's shared MCP resource provider (`list_mcp_resources` / `read_mcp_resource`); silently skipped when the host has no `ctx.mcpResources` |
 | `maxResultChars` | `32000` | Character ceiling for one tool result forwarded to the model; over it the head and tail survive with a stated omission (`0` disables the bound) |
 | `deferToolLoading` | `false` | Publish the FlowUs tools as deferred: on a route that supports it the schemas are declared with `defer_loading` instead of entering the always-on context; a route without support ignores the flag |
 | `maxInstructionChars` | `32000` | Character ceiling for the server's own instructions before they enter the system prompt; the rest is truncated and reported in the log (`0` disables the bound) |
@@ -271,7 +276,7 @@ Configuration is supplied by a profile patch layer (`$DSH_HOME/profiles/web/cord
 - **Session self-healing.** When the server has forgotten the session (JSON-RPC `-32001`, or a 404 from the session endpoint), the plugin reconnects once, re-registers the tool list and replays the call in flight, so no manual `/flowus reload` is required.
 - **Transient-failure backoff.** The nginx in front of `mcp.flowus.cn` answers short 503 windows (measured: every MCP endpoint 503, healthy again eight seconds later). A gateway rejection is replayed with bounded exponential backoff and jitter (three retries, 500 ms base, 8 s cap); an ambiguous failure (500/429/reset) is replayed only for a read-only tool, so a write is never applied twice by the plugin's own retry. A transient sync failure re-syncs on its own after 5 s, 15 s and 60 s, matching the harness's own MCP bridge.
 - **Failure descriptions are sanitized.** The SDK puts the whole response body in its error message, so everything the plugin surfaces — the status snapshot, the settings page, `/flowus status`, the tool error the model reads — is one short sentence: a known status is named, markup is stripped, whitespace collapsed and the text capped at 200 characters; the raw gateway page only reaches the log. The snapshot also carries `lastErrorKind`, so the page and `/flowus status` can say the failure is temporary and being retried.
-- **Result bound and call cards.** One result is truncated to `maxResultChars` before it reaches the model: the head and tail survive with the dropped character count stated, structured content is bounded the same way, and an oversized inline payload (a base64 image or blob) is replaced by its size in the stored raw blocks. Each tool also supplies a `presentCall` card whose `kind` separates reads and searches from writes and whose title names the subject of the call; note that the 0.3.0 built-in Web Client does not consume `presentCall`/`presentResult`, so Web-specific cards need a `tool.call.toolview` client extension (not implemented yet).
+- **Result bound and call cards.** One result is truncated to `maxResultChars` before it reaches the model: the head and tail survive with the dropped character count stated, structured content is bounded the same way, and an oversized inline payload (a base64 image or blob) is replaced by its size in the stored raw blocks. Each tool also supplies a `presentCall` card whose `kind` separates reads and searches from writes and whose title names the subject of the call; since 0.4.0 the Web client instead uses persisted presentation metadata: every tool definition carries `output.presentationMeta` (`buildPresentationMeta` reads only the result's `structuredContent` or a complete JSON text projection, never arguments or body text; titles are capped at 120, ids at 80 and URLs at 300, only http(s) links survive, and the serialized meta stays within 1,500 characters), and the client registers `tool.call.toolview` entries that render each `mcp__flowus__*` call as a FlowUs card (page/database/block/mind map, search and list, workspace directory, error summary, and a collapsible raw-output disclosure).
 - **Serialized invocation.** The FlowUs server permits only one in-flight tool call per MCP session; a concurrent call is answered with JSON-RPC `-32002`. The plugin therefore executes calls through a single serial queue and additionally retries a concurrency rejection with bounded backoff, so parallel read-only scheduling by the model does not fail (measured: five concurrent calls, all successful).
 - **Naming conflicts.** If an `mcp__flowus__*` name is already owned by another plugin, the entire synchronization is refused and no partial generation is published.
 - **Callback validation.** The callback listener accepts `GET` only and requires exactly one `state` that matches its own (compared in constant time). A request that fails either check is answered and then ignored — it never settles the login — so no local process or page can cancel an authorization in progress. The listener is bound to loopback only (RFC 8252 §7.3), and server-supplied error text reaches the browser escaped and truncated.
@@ -291,7 +296,7 @@ npm ci --ignore-scripts --legacy-peer-deps                    # install from the
 npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.3.0-rc.2
 npm run link-runtime                                          # link each package to that runtime
 
-npm run check                                                 # both typecheck programs + offline suite: 254 tests, 251 passed, 3 live tests skipped
+npm run check                                                 # both typecheck programs + offline suite: 310 tests, 307 passed, 3 live tests skipped
 npm audit                                                     # dependency audit, which needs the lockfile
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # live smoke tests: 3
 ```
@@ -327,7 +332,7 @@ Distribution from a modified checkout:
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 ```
 
 Formal publication is described under Releasing.
@@ -375,7 +380,7 @@ Pushing a `v*` tag publishes the GitHub release (see [.github/workflows/release.
 
 ```powershell
 git push origin main
-git push origin v0.3.0
+git push origin v0.4.0
 ```
 
 `dsh plugin add` is the only supported installation path: the loader resolves the package from the profile's `node_modules`, and the client half is served from the package's `exports["./client"]`.
@@ -401,11 +406,11 @@ git push origin v0.3.0
 
 - Image and audio content blocks are not rendered inline; they are presented as placeholder text. FlowUs tools are predominantly text- and JSON-oriented.
 - The MCP task extension is not supported: tools declaring `execution.taskSupport === "required"` are skipped and the reason is logged.
-- MCP resources and prompts are not registered; the scope of this plugin is tools, the command, write guardrails, attachment upload and the settings page.
+- MCP prompts are not registered as native host prompts (0.3.0 has no shared prompts surface); they are shown only on demand through `/flowus prompt`. MCP resources are registered when the host exposes `ctx.mcpResources`, and are skipped automatically on hosts without that service such as 0.2.x.
 - The settings page provides state reporting and authorization/connection operations only. There is no interactive per-tool switch; tool visibility and write policy are decided in configuration through `disabledTools`, `maxTools`, `readOnly` and `writeApproval`.
 - `writeApproval` depends on the host's approval channel; headless/CI compositions without an approval UI fail closed (the write is denied) — use `readOnly` or leave the switch off there.
 - `/flowus upload` accepts composer attachments only (it reads no arbitrary local path and exposes no model-callable upload tool); one command targets one page, attachments upload sequentially, and exporting from FlowUs to the workspace is not supported yet.
-- The 0.3.0 built-in Web Client does not consume `presentCall`/`presentResult`; Web-specific tool cards need a `tool.call.toolview` registration, which this release does not implement.
+- The Web FlowUs tool cards depend on the host's `tool.call.toolview` slot (available since 0.3.0); older hosts fall back to the generic tool row. The disclosure shows at most the first 6,000 characters of raw output; the full result returned to the model is unaffected.
 - The settings page uses root-relative `/flowus/api`, so it does not work under Desktop `file://` or a path-prefixed mount (unchanged since 0.2.2).
 - The bundled skills depend on the host's `ctx.skills.register()`. A host without that service still runs the plugin; the model simply does not see the manuals.
 - The first authorization must be confirmed by a user in a browser, which is inherent to the OAuth authorization-code flow.
@@ -429,7 +434,8 @@ dsh-flowus/
 │  ├─ oauth-provider.js  # the SDK's OAuthClientProvider implementation, token summary and expiry checks
 │  ├─ callback-server.js # one-shot loopback redirect receiver
 │  ├─ browser.js         # shell-free browser launch with Windows candidate fallback
-│  ├─ mcp-session.js     # MCP session: connect, discover, call and normalize results
+│  ├─ mcp-session.js     # MCP session: connect, discover, call, resources/prompts, normalize results
+│  ├─ mcp-resources.js   # MCP resource provider and prompt formatting (for /flowus prompt)
 │  ├─ tool-bridge.js     # MCP JSON Schema to DSH defineTool conversions (host: independent)
 │  ├─ tool-names.js      # mcp__<server>__<raw> naming contract
 │  ├─ command-grammar.js # /flowus grammar (including upload)

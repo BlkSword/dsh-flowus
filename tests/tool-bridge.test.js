@@ -5,6 +5,7 @@ import {
   CALL_RESULT_OUTPUT_SCHEMA,
   buildFlowusToolDefinitions,
   buildParameterSpec,
+  buildPresentationMeta,
   convertJsonSchemaToValueSpec,
   describeTool,
   humanToolLabel,
@@ -382,4 +383,234 @@ test('a transport failure reaches the model without the gateway markup', async (
     assert.ok(!/[<>]/u.test(error.message), 'no markup in the model-facing error');
     return true;
   });
+});
+
+// --- presentation metadata (the Web toolviews' replay-stable input) ---
+
+/** A page as the live FlowUs server returns it. */
+const pagePayload = {
+  object: 'page',
+  id: '241e993e-5c48-46bc-be5e-ae605f45baaf',
+  url: 'https://flowus.cn/241e993e-5c48-46bc-be5e-ae605f45baaf',
+  properties: { title: { id: 'title', type: 'title', title: [{ plain_text: 'Weekly report — week 12', text: { content: 'Weekly report — week 12' } }] } },
+};
+
+test('a page result becomes a page card with bounded title, id and http(s) url', () => {
+  const meta = buildPresentationMeta('flowus_get_page', { text: '{}', blocks: [], structuredContent: pagePayload, isError: false });
+  assert.deepEqual(meta, {
+    v: 1,
+    tool: 'flowus_get_page',
+    kind: 'page',
+    title: 'Weekly report — week 12',
+    id: '241e993e-5c48-46bc-be5e-ae605f45baaf',
+    url: 'https://flowus.cn/241e993e-5c48-46bc-be5e-ae605f45baaf',
+  });
+});
+
+test('presentation metadata is pure and deterministic', () => {
+  const value = { text: 'x', blocks: [], structuredContent: pagePayload, isError: false };
+  const first = buildPresentationMeta('flowus_create_page', value);
+  const second = buildPresentationMeta('flowus_create_page', value);
+  assert.deepEqual(first, second);
+  assert.notEqual(first, second, 'a fresh object every call');
+  assert.deepEqual(Object.keys(first), ['v', 'tool', 'kind', 'title', 'id', 'url']);
+  assert.equal(first.tool, 'flowus_create_page');
+  first.title = 'mutated';
+  assert.equal(buildPresentationMeta('flowus_create_page', value).title, 'Weekly report — week 12', 'no shared mutable state');
+});
+
+test('a search result becomes a search card with at most five compact items', () => {
+  const results = Array.from({ length: 8 }, (_, index) => ({
+    object: 'page',
+    id: `id-${index}`,
+    url: `https://flowus.cn/id-${index}`,
+    title: `Result ${index}`,
+    body: 'never copied',
+  }));
+  const meta = buildPresentationMeta('flowus_search_text', {
+    text: '',
+    blocks: [],
+    structuredContent: { object: 'list', results, has_more: true, next_cursor: 'c1' },
+    isError: false,
+  });
+  assert.equal(meta.kind, 'search');
+  assert.equal(meta.count, 8);
+  assert.equal(meta.hasMore, true);
+  assert.equal(meta.items.length, 5);
+  assert.deepEqual(meta.items[0], { object: 'page', id: 'id-0', title: 'Result 0', url: 'https://flowus.cn/id-0' });
+  assert.equal(meta.items[0].body, undefined);
+  assert.equal(meta.items[4].id, 'id-4');
+  assert.equal(meta.next_cursor, undefined);
+});
+
+test('a non-search list payload is a list card and carries no hasMore unless true', () => {
+  const meta = buildPresentationMeta('flowus_list_pages', {
+    text: '',
+    blocks: [],
+    structuredContent: { object: 'list', results: [{ id: 'p1', title: 'Child', url: 'https://flowus.cn/p1' }], has_more: false },
+    isError: false,
+  });
+  assert.equal(meta.kind, 'list');
+  assert.equal(meta.count, 1);
+  assert.equal(meta.hasMore, undefined);
+  assert.equal(meta.items[0].title, 'Child');
+});
+
+test('an array root is treated as a list', () => {
+  const meta = buildPresentationMeta('flowus_get_block_children', {
+    text: '[]',
+    blocks: [],
+    structuredContent: [{ object: 'block', id: 'b1' }],
+    isError: false,
+  });
+  assert.equal(meta.kind, 'list');
+  assert.equal(meta.count, 1);
+  assert.equal(meta.items[0].object, 'block');
+});
+
+test('structuredContent is preferred and a JSON text projection is the fallback', () => {
+  const fromText = buildPresentationMeta('flowus_get_page', { text: JSON.stringify(pagePayload), blocks: [], isError: false });
+  assert.equal(fromText.kind, 'page');
+  assert.equal(fromText.title, 'Weekly report — week 12');
+
+  const structured = buildPresentationMeta('flowus_get_page', {
+    text: JSON.stringify({ ...pagePayload, id: 'from-text' }),
+    blocks: [],
+    structuredContent: pagePayload,
+    isError: false,
+  });
+  assert.equal(structured.id, pagePayload.id, 'structuredContent wins');
+
+  const prose = buildPresentationMeta('flowus_get_page_markdown', { text: '# Heading\n\nSome markdown body', blocks: [], isError: false });
+  assert.deepEqual(prose, { v: 1, tool: 'flowus_get_page_markdown', kind: 'other' });
+
+  const fenced = buildPresentationMeta('flowus_get_page', { text: '```json\n' + JSON.stringify(pagePayload) + '\n```', blocks: [], isError: false });
+  assert.equal(fenced.kind, 'other', 'a fenced block is not parsed as the payload');
+});
+
+test('an oversized text projection is not parsed', () => {
+  const big = { object: 'page', id: 'p1', title: 'x', padding: 'z'.repeat(300_001) };
+  const meta = buildPresentationMeta('flowus_get_page', { text: JSON.stringify(big), blocks: [], isError: false });
+  assert.equal(meta.kind, 'other');
+});
+
+test('a workspace result keeps the workspace name but no id/url', () => {
+  const meta = buildPresentationMeta('flowus_get_space', {
+    text: '',
+    blocks: [],
+    structuredContent: { object: 'workspace', id: '5593d58a', name: 'blksword' },
+    isError: false,
+  });
+  assert.equal(meta.kind, 'workspace');
+  assert.equal(meta.title, 'blksword');
+  assert.equal(meta.id, '5593d58a');
+});
+
+test('a workspace directory counts entries across the four sections', () => {
+  const meta = buildPresentationMeta('flowus_list_workspace_directory', {
+    text: '',
+    blocks: [],
+    structuredContent: {
+      object: 'workspace_directory',
+      favorites: { results: [] },
+      team: { results: [{ id: 't1' }, { id: 't2' }] },
+      shared: [{ id: 's1' }],
+      private: { results: [{ id: 'p1' }] },
+    },
+    isError: false,
+  });
+  assert.equal(meta.kind, 'workspace_directory');
+  assert.equal(meta.count, 4);
+  assert.equal(meta.items, undefined);
+});
+
+test('an error payload becomes an error card with its message facts only', () => {
+  const meta = buildPresentationMeta('flowus_list_pages', {
+    text: '',
+    blocks: [],
+    structuredContent: { object: 'error', code: 'not_found', message: 'Page not found', id: 'p1', status: 404 },
+    isError: true,
+  });
+  assert.equal(meta.kind, 'error');
+  assert.equal(meta.id, 'p1');
+  assert.equal(meta.title, undefined, 'the error message is not copied into the title');
+});
+
+test('a database, block or mind map payload maps to its kind', () => {
+  for (const [object, kind] of [['database', 'database'], ['block', 'block'], ['mind_map', 'mind_map']]) {
+    const meta = buildPresentationMeta('flowus_get_database', { text: '', blocks: [], structuredContent: { object, id: 'x1', title: 'T' }, isError: false });
+    assert.equal(meta.kind, kind, object);
+    assert.equal(meta.title, 'T');
+  }
+});
+
+test('only http(s) urls are copied into metadata', () => {
+  for (const url of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'ftp://x', 'flowus.cn/abc']) {
+    const meta = buildPresentationMeta('flowus_get_page', { text: '', blocks: [], structuredContent: { ...pagePayload, url }, isError: false });
+    assert.equal(meta.url, undefined, url);
+  }
+  const keep = buildPresentationMeta('flowus_get_page', { text: '', blocks: [], structuredContent: { ...pagePayload, url: 'http://example.test/p' }, isError: false });
+  assert.equal(keep.url, 'http://example.test/p');
+});
+
+test('individual facts are capped and unknown or malformed payloads degrade to other', () => {
+  const longTitle = 't'.repeat(500);
+  const meta = buildPresentationMeta('flowus_get_page', {
+    text: '',
+    blocks: [],
+    structuredContent: { object: 'page', id: 'i'.repeat(300), title: longTitle, url: 'https://example.test/' + 'u'.repeat(600) },
+    isError: false,
+  });
+  assert.equal(meta.title.length, 120);
+  assert.equal(meta.id.length, 80);
+  assert.equal(meta.url.length, 300);
+  assert.equal(meta.kind, 'page');
+
+  assert.deepEqual(buildPresentationMeta('flowus_help', { text: 'help text', blocks: [], isError: false }), { v: 1, tool: 'flowus_help', kind: 'other' });
+  assert.deepEqual(buildPresentationMeta('flowus_get_page', undefined), { v: 1, tool: 'flowus_get_page', kind: 'other' });
+  assert.deepEqual(buildPresentationMeta('flowus_get_page', { text: '', blocks: [], structuredContent: '{"bad json"', isError: false }), {
+    v: 1,
+    tool: 'flowus_get_page',
+    kind: 'other',
+  });
+  const weird = buildPresentationMeta(undefined, { text: '', blocks: [], structuredContent: { object: 'page', title: ['nested'] }, isError: false });
+  assert.deepEqual(weird, { v: 1, tool: 'undefined', kind: 'page', title: 'nested' });
+  // A non-string tool name degrades safely; a payload with a throwing getter still yields a valid meta.
+  const hostile = { text: '', blocks: [], isError: false };
+  Object.defineProperty(hostile, 'structuredContent', { get() { throw new Error('boom'); } });
+  assert.deepEqual(buildPresentationMeta('flowus_get_page', hostile), { v: 1, tool: 'flowus_get_page', kind: 'other' });
+  void longTitle;
+});
+
+test('the serialized metadata stays within the 1500-character budget', () => {
+  const results = Array.from({ length: 5 }, (_, index) => ({
+    object: 'page',
+    id: `id-${index}`,
+    title: 't'.repeat(120),
+    url: `https://flowus.cn/${'u'.repeat(280)}${index}`,
+  }));
+  const meta = buildPresentationMeta('flowus_search_text', {
+    text: '',
+    blocks: [],
+    structuredContent: { object: 'list', results, has_more: true },
+    isError: false,
+  });
+  assert.ok(JSON.stringify(meta).length <= 1500, `meta length: ${JSON.stringify(meta).length}`);
+  assert.equal(meta.kind, 'search');
+  assert.equal(meta.count, 5);
+  assert.ok(Array.isArray(meta.items) && meta.items.length < 5, 'tail rows were dropped to fit');
+});
+
+test('each built definition carries output.presentationMeta that delegates to buildPresentationMeta', async () => {
+  const [built] = buildFlowusToolDefinitions({
+    serverName: 'flowus',
+    toolCallTimeoutMs: 1_000,
+    tools: [{ name: 'flowus_get_page', description: 'Read a page', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }],
+    callTool: async () => ({ text: '', blocks: [], structuredContent: pagePayload, isError: false }),
+  });
+  assert.equal(typeof built.definition.output.presentationMeta, 'function');
+  const value = { text: '', blocks: [], structuredContent: pagePayload, isError: false };
+  assert.deepEqual(built.definition.output.presentationMeta({ page_id: 'ignored' }, value), buildPresentationMeta('flowus_get_page', value));
+  // The projector reads no arguments at all: a different args object yields the same meta.
+  assert.deepEqual(built.definition.output.presentationMeta({}, value), built.definition.output.presentationMeta({ page_id: 'other' }, value));
 });

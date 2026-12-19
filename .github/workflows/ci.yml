@@ -30,6 +30,8 @@ jobs:
           # npm only warns on it, but CI pins the declared floor for the new line.
           - dsh: 0.3.0-rc.2
             node: 24.22.3
+          - dsh: 0.3.0-rc.3
+            node: 24.22.3
     steps:
       - uses: actions/checkout@v4
 

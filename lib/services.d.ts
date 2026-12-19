@@ -3,7 +3,7 @@
  * the program.
  *
  * `lib/index.js` reaches `ctx.commands`, `ctx.systemPrompt`, `ctx.webServer`,
- * `ctx.connection` and `ctx.skills`. Each of those is a `declare module
+ * `ctx.connection`, `ctx.skills` and `ctx.mcpResources`. Each of those is a `declare module
  * '@deepseek-ai/cordis' { interface Context { ... } }` augmentation living in
  * the package that owns the service, and TypeScript only loads it when
  * something references that package. Importing them here — with no runtime
@@ -19,3 +19,4 @@ import '@deepseek-ai/dsh-system-prompt';
 import '@deepseek-ai/dsh-host-webserver';
 import '@deepseek-ai/dsh-client-connection';
 import '@deepseek-ai/dsh-skill';
+import '@deepseek-ai/dsh-mcp-resources';

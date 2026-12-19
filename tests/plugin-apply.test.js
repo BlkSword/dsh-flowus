@@ -24,6 +24,7 @@ function fakeHarness() {
   const commands = new Map();
   const sections = [];
   const skills = new Map();
+  const resources = new Map();
   ctx.provide('tools', {
     register: (definition) => {
       if (tools.has(definition.name)) throw new Error(`duplicate tool ${definition.name}`);
@@ -51,7 +52,15 @@ function fakeHarness() {
       return () => skills.delete(skill.name);
     },
   });
-  return { ctx, tools, commands, sections, skills };
+  // DSH 0.3.0's shared MCP resource surface: one provider per server name.
+  ctx.provide('mcpResources', {
+    register: (server, provider) => {
+      if (resources.has(server)) throw new Error(`duplicate MCP resource server ${server}`);
+      resources.set(server, provider);
+      return () => resources.delete(server);
+    },
+  });
+  return { ctx, tools, commands, sections, skills, resources };
 }
 
 /** @returns {Promise<{ ctx: Context, tools: Map<string, any>, commands: Map<string, any>, sections: any[], statePath: string }>} */
@@ -97,6 +106,8 @@ test('the config schema applies defaults and rejects invalid values', () => {
   assert.deepEqual(defaults.dangerousTools, ['*update*', '*mutate*', '*edit*', '*move*', '*trash*', '*restore*']);
   assert.equal(defaults.uploadMaxBytes, 20 * 1024 * 1024);
   assert.equal(defaults.uploadTimeoutMs, 120_000);
+  assert.equal(defaults.publishResources, true);
+  assert.equal(plugin.Config({ publishResources: false }).publishResources, false);
   assert.equal(plugin.Config({ writeApproval: 'dangerous' }).writeApproval, 'dangerous');
   assert.equal(plugin.Config({ writeApproval: 'all' }).writeApproval, 'all');
   assert.equal(plugin.Config({ readOnly: true }).readOnly, true);
@@ -146,6 +157,30 @@ test('the shipped FlowUs skills are registered and released with the plugin', as
   assert.equal(skills.size, 0, 'unloading the plugin withdraws every skill');
 });
 
+test('the MCP resource provider is registered under the server name and released with the plugin', async () => {
+  const { resources, dispose } = await boot();
+  try {
+    assert.deepEqual([...resources.keys()], ['flowus']);
+    const provider = resources.get('flowus');
+    assert.equal(typeof provider.request, 'function');
+    // The provider resolves the current session per call: while disconnected it
+    // reports a reconnection instruction instead of throwing at registration.
+    await assert.rejects(() => provider.request({ method: 'resources/list' }, {}), /not connected/u);
+  } finally {
+    await dispose();
+  }
+  assert.equal(resources.size, 0, 'unloading the plugin withdraws the provider');
+});
+
+test('publishResources: false registers no resource provider', async () => {
+  const { resources, dispose } = await boot({ publishResources: false });
+  try {
+    assert.equal(resources.size, 0);
+  } finally {
+    await dispose();
+  }
+});
+
 test('publishSkill: false registers no skill', async () => {
   const { skills, dispose } = await boot({ publishSkill: false });
   try {
@@ -188,6 +223,10 @@ test('the command surface answers help, status and misuse without a connection',
     assert.equal(uploadNoId.kind, 'error');
     assert.match(uploadNoId.text, /upload needs a target page id/u);
 
+    const prompt = await run(commands, 'prompt');
+    assert.equal(prompt.kind, 'error');
+    assert.match(prompt.text, /未连接|login/u);
+
     const reload = await run(commands, 'reload');
     assert.equal(reload.kind, 'error');
     assert.match(reload.text, /not authorized yet|login/iu);
@@ -219,8 +258,10 @@ test('status shows the effective write policy and readOnly blocks direct writes'
     const status = await run(commands, '');
     assert.equal(status.kind, 'success');
     assert.match(status.text, /写入策略: 只读/u);
+    assert.match(status.text, /MCP Resources: 服务器未声明 resources 能力/u);
     const help = await run(commands, 'help');
     assert.match(help.text, /upload <page_id>/u);
+    assert.match(help.text, /prompt \[name\]/u);
   } finally {
     await dispose();
   }

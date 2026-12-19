@@ -203,7 +203,8 @@ test('apply registers the dictionaries and one settings.section page', () => {
   assert.equal(registrationCall.descriptor.label(), 'FlowUs');
   assert.deepEqual(registrationCall.descriptor.inject(), {});
   assert.equal(typeof registrationCall.component, 'function');
-  assert.deepEqual(effects, ['function', 'function']);
+  // The old test ended here; the tool-view injection below is asserted in the
+  // dedicated test further down.
 });
 
 test('every host route the page calls exists in the host route table', async () => {
@@ -566,4 +567,284 @@ test('a transient failure is announced as self-healing, a fatal one is not', () 
   hookState = undefined;
   assert.match(rendered, /temporarily unavailable/u);
   assert.match(rendered, /retries automatically/u);
+});
+
+// --- FlowUs tool views (keyed tool.call.toolview slot) ---
+
+const { FLOWUS_TOOL_NAMES, FLOWUS_TOOL_KEYS, FlowusToolRow, toolRowModel, normalizeMeta, toolActionLabel } = client.__internals;
+
+test('apply registers the dictionaries, the settings page and every FlowUs tool view', () => {
+  const dictionaryCalls = [];
+  const slotCalls = [];
+  const effects = [];
+  const ctx = {
+    locale: {
+      bind: (namespace) => {
+        assert.equal(namespace, NS);
+        return t;
+      },
+      register: (namespace, dictionaries) => {
+        dictionaryCalls.push({ namespace, dictionaries });
+        return () => {};
+      },
+    },
+    slots: {
+      inject: (name, callback) => {
+        slotCalls.push({ kind: 'inject', name });
+        return callback();
+      },
+      register: (descriptor, component) => {
+        slotCalls.push({ kind: 'register', descriptor, component });
+        return () => {};
+      },
+    },
+    effect: (callback) => {
+      const disposer = callback();
+      effects.push(typeof disposer);
+      return () => {};
+    },
+  };
+
+  client.apply(ctx);
+
+  assert.equal(dictionaryCalls.length, 1);
+  assert.deepEqual(slotCalls[0], { kind: 'inject', name: 'settings.section' });
+  const registrationCall = slotCalls[1];
+  assert.equal(registrationCall.kind, 'register');
+  assert.deepEqual(
+    {
+      name: registrationCall.descriptor.name,
+      id: registrationCall.descriptor.id,
+      order: registrationCall.descriptor.order,
+      locale: registrationCall.descriptor.locale,
+    },
+    { name: 'settings.section', id: 'flowus', order: 32, locale: NS },
+  );
+  assert.equal(registrationCall.descriptor.label(), 'FlowUs');
+  assert.equal(typeof registrationCall.component, 'function');
+  // The second inject declares the keyed tool-view slot; one registration per
+  // FlowUs wire tool name, each carrying the dictionary namespace.
+  assert.deepEqual(slotCalls[2], { kind: 'inject', name: 'tool.call.toolview' });
+  const toolRegistrations = slotCalls.slice(3);
+  assert.equal(toolRegistrations.length, 46);
+  assert.equal(FLOWUS_TOOL_NAMES.length, 46);
+  const keys = toolRegistrations.map((call) => call.descriptor.key);
+  assert.deepEqual(keys, FLOWUS_TOOL_KEYS);
+  for (const call of toolRegistrations) {
+    assert.equal(call.kind, 'register');
+    assert.equal(call.descriptor.name, 'tool.call.toolview');
+    assert.equal(call.descriptor.locale, NS);
+    assert.equal(call.component, FlowusToolRow);
+  }
+  assert.ok(keys.includes('mcp__flowus__flowus_search_text'));
+  assert.ok(keys.includes('mcp__flowus__flowus_trash_page'));
+  assert.deepEqual(effects, ['function', 'function', 'function']);
+});
+
+test('toolRowModel renders a page result from its presentation metadata', () => {
+  const block = {
+    kind: 'tool-result',
+    name: 'mcp__flowus__flowus_get_page',
+    content: [{ type: 'text', text: '{"object":"page"}' }],
+    isError: false,
+    meta: { v: 1, tool: 'flowus_get_page', kind: 'page', title: 'Weekly report', id: 'p-1', url: 'https://flowus.cn/p-1' },
+  };
+  const model = toolRowModel('result', block, 'mcp__flowus__flowus_get_page', t);
+  assert.equal(model.state, 'done');
+  assert.equal(model.title, 'FlowUs · get page: Weekly report');
+  assert.deepEqual(
+    model.details.map((d) => [d.kind, d.text]),
+    [
+      ['text', 'Weekly report'],
+      ['mono', 'p-1'],
+      ['link', 'https://flowus.cn/p-1'],
+    ],
+  );
+  assert.equal(model.showRaw, true);
+  assert.equal(model.raw, '{"object":"page"}');
+  assert.equal(model.errorLine, null);
+});
+
+test('toolRowModel renders a search result list with count, items and pagination', () => {
+  const meta = {
+    v: 1,
+    tool: 'flowus_search_text',
+    kind: 'search',
+    count: 20,
+    hasMore: true,
+    items: [
+      { object: 'page', id: 'a', title: 'Alpha', url: 'https://flowus.cn/a' },
+      { object: 'page', id: 'b', title: 'Beta' },
+      { object: 'page', id: 'c', title: 'Gamma' },
+    ],
+  };
+  const model = toolRowModel('result', { kind: 'tool-result', content: [{ type: 'text', text: 'raw' }], isError: false, meta }, 'mcp__flowus__flowus_search_text', t);
+  assert.equal(model.title, 'FlowUs · search text');
+  const details = model.details.map((d) => [d.kind, d.text, d.url || '']);
+  assert.deepEqual(details[0], ['muted', '20 result(s) · more on the server', '']);
+  assert.deepEqual(details[1], ['link', 'Alpha', 'https://flowus.cn/a']);
+  assert.deepEqual(details[2], ['text', 'Beta', '']);
+  assert.deepEqual(details[3], ['text', 'Gamma', '']);
+});
+
+test('toolRowModel falls back to arguments and content when metadata is absent or malformed', () => {
+  const argsRaw = JSON.stringify({ query: 'weekly report', limit: 5 });
+  const started = toolRowModel('start', { name: 'mcp__flowus__flowus_search_text', argsRaw }, 'mcp__flowus__flowus_search_text', t);
+  assert.equal(started.state, 'running');
+  assert.equal(started.title, 'FlowUs · search text: weekly report');
+  assert.equal(started.stateLabel, 'Running');
+  assert.equal(started.showRaw, false);
+
+  const malformed = toolRowModel(
+    'result',
+    { kind: 'tool-result', content: [{ type: 'text', text: 'Some text output' }], isError: false, meta: { v: 99, tool: 'x', kind: 'bogus' } },
+    'mcp__flowus__flowus_fetch',
+    t,
+  );
+  assert.equal(malformed.meta, undefined);
+  assert.equal(malformed.state, 'done');
+  assert.equal(malformed.title, 'FlowUs · fetch');
+  assert.equal(malformed.raw, 'Some text output');
+
+  const noArgs = toolRowModel('start', { name: 'x', argsRaw: '{"query": "partial' }, 'mcp__flowus__flowus_search_text', t);
+  assert.equal(noArgs.target, undefined);
+  assert.equal(noArgs.title, 'FlowUs · search text');
+});
+
+test('toolRowModel reports error and stopped states with a short line', () => {
+  const error = toolRowModel(
+    'result',
+    { kind: 'tool-result', content: [{ type: 'text', text: 'permission denied:\nmore detail' }], isError: true, error: { name: 'Error', code: 'not_found' } },
+    'mcp__flowus__flowus_trash_page',
+    t,
+  );
+  assert.equal(error.state, 'error');
+  assert.equal(error.errorLine, 'permission denied:');
+  assert.equal(error.stateLabel, 'Failed');
+
+  const stopped = toolRowModel(
+    'result',
+    { kind: 'tool-result', content: [], isError: false, error: { name: 'AbortError', code: 'interrupted' } },
+    'mcp__flowus__flowus_search_text',
+    t,
+  );
+  assert.equal(stopped.state, 'stopped');
+  assert.equal(stopped.stateLabel, 'Stopped');
+  assert.equal(stopped.errorLine, null);
+});
+
+test('toolRowModel truncates a very long raw output disclosure', () => {
+  const text = 'x'.repeat(7000);
+  const model = toolRowModel('result', { kind: 'tool-result', content: [{ type: 'text', text }], isError: false }, 'mcp__flowus__flowus_get_page', t);
+  assert.equal(model.raw.length, 6000);
+  assert.equal(model.rawTruncated, true);
+  assert.equal(model.rawOmitted, 1000);
+});
+
+test('toolRowModel shows directory and workspace metadata', () => {
+  const dir = toolRowModel(
+    'result',
+    { kind: 'tool-result', content: [], isError: false, meta: { v: 1, tool: 'flowus_list_workspace_directory', kind: 'workspace_directory', count: 4 } },
+    'mcp__flowus__flowus_list_workspace_directory',
+    t,
+  );
+  assert.deepEqual(dir.details.map((d) => [d.kind, d.text]), [['muted', '4 entries']]);
+  const space = toolRowModel(
+    'result',
+    { kind: 'tool-result', content: [], isError: false, meta: { v: 1, tool: 'flowus_get_space', kind: 'workspace', title: 'blksword', id: 'ws-1' } },
+    'mcp__flowus__flowus_get_space',
+    t,
+  );
+  assert.deepEqual(space.details.map((d) => [d.kind, d.text]), [['text', 'blksword'], ['mono', 'ws-1']]);
+});
+
+test('normalizeMeta drops unsafe urls and keeps only whitelisted facts', () => {
+  assert.equal(normalizeMeta(undefined), undefined);
+  assert.equal(normalizeMeta([]), undefined);
+  assert.equal(normalizeMeta({ v: 2, tool: 'x', kind: 'page' }), undefined);
+  assert.equal(normalizeMeta({ v: 1, tool: '', kind: 'page' }), undefined);
+  assert.equal(normalizeMeta({ v: 1, tool: 'x', kind: 'evil' }), undefined);
+
+  const clean = normalizeMeta({
+    v: 1,
+    tool: 'flowus_get_page',
+    kind: 'page',
+    title: 'T'.repeat(300),
+    id: 'I'.repeat(200),
+    url: 'javascript:alert(1)',
+    object: 'page',
+    extra: 'dropped',
+    items: [{ object: 'page', id: 'a', title: 'A', url: 'data:text/html,x', secret: 'nope' }, 'not-an-object'],
+  });
+  assert.equal(clean.url, undefined, 'a javascript url is removed');
+  assert.equal(clean.title.length, 120);
+  assert.equal(clean.id.length, 80);
+  assert.equal(clean.extra, undefined);
+  assert.equal(clean.items.length, 1);
+  assert.equal(clean.items[0].url, undefined);
+  assert.equal(clean.items[0].secret, undefined);
+});
+
+test('FlowusToolRow renders preparing, running, result, error and stop trees without hooks', () => {
+  const render = (props) => FlowusToolRow({ t, ...props });
+  const preparing = render({ phase: 'preparing', toolName: 'mcp__flowus__flowus_search_text', block: { name: 'mcp__flowus__flowus_search_text', args: {} } });
+  assert.equal(preparing.props['data-flowus-tool'], 'search text');
+  assert.equal(preparing.props['data-flowus-state'], 'running');
+
+  const running = render({ phase: 'start', toolName: 'mcp__flowus__flowus_get_page', block: { name: 'mcp__flowus__flowus_get_page', argsRaw: '{"page_id":"p-1"}' } });
+  assert.match(collectText(running).join('\n'), /FlowUs · get page: p-1/u);
+
+  const done = render({
+    phase: 'result',
+    toolName: 'mcp__flowus__flowus_search_text',
+    block: {
+      kind: 'tool-result',
+      content: [{ type: 'text', text: 'raw body' }],
+      isError: false,
+      meta: { v: 1, tool: 'flowus_search_text', kind: 'search', count: 2, items: [{ id: 'a', title: 'Alpha', url: 'https://flowus.cn/a' }] },
+    },
+  });
+  const doneText = collectText(done).join('\n');
+  assert.match(doneText, /FlowUs · search text/u);
+  assert.match(doneText, /2 result\(s\)/u);
+  assert.match(doneText, /Alpha/u);
+  assert.match(doneText, /Raw output/u);
+  // Only http(s) links become anchors.
+  const anchors = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const child of node) walk(child); return; }
+    if (node.type === 'a') anchors.push(node.props.href);
+    walk(node.props && node.props.children);
+  };
+  walk(done);
+  assert.deepEqual(anchors, ['https://flowus.cn/a']);
+
+  const failed = render({
+    phase: 'result',
+    toolName: 'mcp__flowus__flowus_trash_page',
+    block: { kind: 'tool-result', content: [{ type: 'text', text: 'permission denied' }], isError: true, error: { name: 'Error', code: 'denied' } },
+  });
+  assert.equal(failed.props['data-flowus-state'], 'error');
+  assert.match(collectText(failed).join('\n'), /permission denied/u);
+
+  const stopped = render({
+    phase: 'result',
+    toolName: 'mcp__flowus__flowus_search_text',
+    block: { kind: 'tool-result', content: [], isError: false, error: { name: 'AbortError', code: 'interrupted' } },
+  });
+  assert.equal(stopped.props['data-flowus-state'], 'stopped');
+  assert.match(collectText(stopped).join('\n'), /Stopped/u);
+
+  // With no dictionary reader (missing t prop) the row still renders.
+  const bare = FlowusToolRow({ phase: 'start', toolName: 'mcp__flowus__flowus_fetch', block: { argsRaw: '{"url":"https://flowus.cn/x"}' } });
+  assert.equal(bare.props['data-flowus-state'], 'running');
+});
+
+test('toolActionLabel strips the FlowUs prefix and namespace', () => {
+  assert.equal(toolActionLabel('mcp__flowus__flowus_search_text'), 'search text');
+  assert.equal(toolActionLabel('mcp__flowus__flowus_get_page_property'), 'get page property');
+  assert.equal(toolActionLabel('flowus_trash_page'), 'trash page');
+  assert.equal(toolActionLabel('custom_tool'), 'custom tool');
+  assert.equal(toolActionLabel(''), 'tool');
 });

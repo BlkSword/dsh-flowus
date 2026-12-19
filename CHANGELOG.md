@@ -4,6 +4,59 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.0
+
+### Added
+
+- **MCP resources through the host's shared tools.** When the FlowUs server
+  advertises the `resources` capability, the plugin registers a provider
+  under its configured server name with `ctx.mcpResources.register()`, so
+  `list_mcp_resources`, `list_mcp_resource_templates` and `read_mcp_resource`
+  can read the server's resources. Resources, templates and listings share
+  the session's serial lane: an idempotent list reconnects once and retries
+  transient gateway rejections; a resource read reconnects once but is never
+  replayed after an ambiguous failure. Resource text is bounded to
+  `maxResultChars`. `publishResources: false` opts out; hosts without the
+  service (including 0.2.x) keep working and simply register nothing.
+- **`/flowus prompt [name] [jsonArgs]`.** Lists the FlowUs server's prompts,
+  or shows one prompt's text with optional flat JSON string arguments. The
+  command is user-invoked by design: server-provided prompt text is never
+  injected into the model automatically, and both the list and the result are
+  bounded by `maxResultChars`.
+- **FlowUs tool-call cards in the Web client.** The plugin registers a
+  `tool.call.toolview` entry for every `mcp__flowus__*` tool. Each call shows
+  an action label, a target and a loading / running / error / stopped state;
+  on results it shows a compact card built from bounded presentation meta:
+  page / database / block / mind-map kind with title and link, search and list
+  counts with at most five items, workspace-directory totals, or an error
+  summary. Raw output sits in a collapsible disclosure capped at 6,000
+  characters, and the card falls back to arguments and text when metadata is
+  absent or malformed. Each built tool definition now supplies
+  `output.presentationMeta`: `buildPresentationMeta()` projects the persisted
+  `tool/result.meta` from `structuredContent` or a JSON text projection only,
+  never from arguments or body text. Whitelisted facts are capped (title 120,
+  id 80, url 300), links must be http(s), and the serialized metadata stays
+  under 1,500 characters.
+
+### Changed
+
+- **Compatibility extended to DSH `0.3.0-rc.3`.** `engines.dsh`,
+  `dsh.compatibility`, the exact-version peer disjunction for
+  `@deepseek-ai/dsh-*` and the CI matrix now include `0.3.0-rc.3` (Node
+  24.22.3); `@deepseek-ai/dsh-mcp-resources` joins the optional peers.
+  The earlier releases (`0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`,
+  `0.2.2-rc.5`, `0.3.0-rc.2`) remain declared and unchanged.
+- **Version 0.4.0.** `/flowus status`, the settings page and the MCP client
+  identity read the same manifest version.
+
+### Compatibility
+
+- Both typecheck programs and the 310-test offline suite (307 passed, 0
+  failed, 3 live tests skipped) pass on `0.3.0-rc.3` with Node 24.14.0. The
+  resource and prompt paths are covered by offline tests only; no live FlowUs
+  workspace was exercised for this release.
+- `0.3.0-rc.4`, `0.2.1-alpha.3` and `0.2.1-alpha.4` remain unclaimed.
+
 ## 0.3.0
 
 ### Added

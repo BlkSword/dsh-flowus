@@ -23,7 +23,7 @@ DSH 内置的 `@deepseek-ai/dsh-mcp-client` 支持 `stdio` 与 `streamable-http`
 
 | 项 | 要求 |
 | --- | --- |
-| DSH | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`（见“兼容性”） |
+| DSH | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`（见“兼容性”） |
 | Node.js | 插件自身 `>= 22`；DSH 0.2.2 要求 `>= 24.9.0`，DSH 0.3.0 要求 `^24.22.3 \|\| >=26.13.1` |
 
 ## 安装
@@ -45,7 +45,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 的 `minimumReleaseAge` 默认值为 1440 分钟：发布不足 24 小时的版本在解析 `@latest` 时会被跳过，解析结果回退至上一版本，且退出码仍为成功。安装最新发布时应指定确切版本号：
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.3.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.4.0
 ```
 
 ### 从 GitHub 安装
@@ -65,7 +65,7 @@ dsh plugin --profile web add github:BlkSword/dsh-flowus
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. 在 profile 目录中安装（使用相对路径）
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 ```
 
 > Windows 说明：pnpm 会将 `link:D:/...`、`file:D:/...` 形式的绝对路径按相对路径解析，从而生成指向 `...\profiles\web\D:\...` 的无效链接。因此应先将 tarball 打包至 profile 目录，再使用上述相对 `file:` 说明符。
@@ -76,7 +76,7 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
 
 ## 兼容性
 
-本版本支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`，不支持其他版本。peer 依赖与兼容性记录仅声明这五个版本。
+本版本（0.4.0）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`，不支持其他版本。peer 依赖与兼容性记录仅声明这六个版本。
 
 | DSH 版本 | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -85,12 +85,15 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
 | `0.2.1-alpha.2` | `~4.0.5-alpha.1` | `~3.18.5-alpha.1` |
 | `0.2.2-rc.5` | `~4.1.0` | `~3.19.0` |
 | `0.3.0-rc.2` | `~4.2.0` | `~3.20.0` |
+| `0.3.0-rc.3` | `~4.2.0` | `~3.20.0` |
 
-peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2`；`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 采用成对范围 `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` 与 `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`。上述 `@deepseek-ai/*` 包均由当前 dsh profile 提供，不应另行添加依赖。
+peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.3`（`dsh-mcp-resources` 是 0.4.0 新增的可选 peer）；`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 采用成对范围 `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` 与 `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`。上述 `@deepseek-ai/*` 包均由当前 dsh profile 提供，不应另行添加依赖。
 
 预发布版本的范围分支是必需项：预发布版本仅在比较符于同一 `major.minor.patch` 上带预发布标识时才满足范围，因此 `~4.0.4` 不接受 `4.0.5-alpha.1`，`0.2.0-rc.2` 亦不接受 `0.2.1-alpha.1`。
 
-**0.3.0 线的适配记录。** 在 `0.3.0-rc.2`（配套 `cordis@4.2.0`、`schemastery@3.20.0`、`dsh-tools@0.3.0-rc.2`）上：两个类型检查程序均通过，离线套件 254 项、251 通过、0 失败、3 项联网跳过；五个声明版本的类型检查与离线套件全部通过；真实 DSH 0.3.0-rc.2 上完成了 tarball 安装、`dsh web` 启动、设置页（中/英文）与 Plugins 页的无头 Chrome 实测，控制台零错误。这条线带来以下宿主变化，本版已适配：
+**0.4.0 的能力。** MCP resources（经宿主共享的 `list_mcp_resources` / `read_mcp_resource` 工具读取，默认开启，`publishResources: false` 可关）、通过 `/flowus prompt [name] [jsonArgs]` 人工查看的 MCP prompts、以及 Web 端 FlowUs 工具调用卡片（`tool.call.toolview` 注册全部 `mcp__flowus__*` 工具，结果元数据由 `buildPresentationMeta` 投影）。兼容范围从 0.3.0-rc.2 扩到 0.3.0-rc.3；CI 矩阵也加入 rc.3（Node 24.22.3）。资源与 prompts 路径只有离线测试覆盖，本次未对真实 FlowUs 工作区做联网验证。
+
+**0.3.0 线的适配记录（保留）。** 在 `0.3.0-rc.2`（配套 `cordis@4.2.0`、`schemastery@3.20.0`、`dsh-tools@0.3.0-rc.2`）上：两个类型检查程序均通过，离线套件 254 项、251 通过、0 失败、3 项联网跳过；五个声明版本的类型检查与离线套件全部通过；真实 DSH 0.3.0-rc.2 上完成了 tarball 安装、`dsh web` 启动、设置页（中/英文）与 Plugins 页的无头 Chrome 实测，控制台零错误。这条线带来以下宿主变化，本版已适配：
 
 - **路由信任栅栏。** 0.3.0 移除了 `ctx.connection.requestRejection()`；WebServer 路由改为声明 `auth: 'required'`，在 handler 前完成 Host/Origin 与登录认证并把准入的 `peer` 作为第三个参数传入。插件在 0.3.0 上以 `auth: 'required'` 注册路由，并在 handler 中要求 `peer.principal.kind === 'owner'`（只有本机所有者能触发登录/登出/读取状态）；在 0.2.x 上继续调用旧的 `requestRejection`。未授权请求返回 401、跨源返回 403，真实运行已实测。
 - **工具管线。** 原生执行器改名为 `@deepseek-ai/dsh-tool-registry-native`（`setRoot` 取代 `setExecutor`）；`ctx.tools.schemas()` 被移除，`ctx.tools.getAll()` 直接返回定义；`ctx.tools.get()` 在没有选中 root 时会抛 `TOOL_REGISTRY_UNAVAILABLE`（0.2.x 为 `TOOL_EXECUTOR_UNAVAILABLE`），插件的占位检查因此对该错误容错，不再中断工具同步。集成测试按已安装 `dsh-tools` 的版本选择执行器/根注册表，并对两套 dispatch 契约都做了适配。
@@ -129,6 +132,7 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 | `/flowus tools` | 列出已注册至模型侧的 FlowUs 工具 |
 | `/flowus call <工具> [JSON]` | 直接调用指定工具，例如 `/flowus call search_pages {"query":"周报"}`；只读模式下拒绝写入工具 |
 | `/flowus upload <page_id>` | 把输入框里附带的文件/图片上传到指定页面（宿主内完成整笔上传事务） |
+| `/flowus prompt [name] [jsonArgs]` | 列出 FlowUs 服务器的 prompts，或显示某个 prompt 的文本（需带扁平 JSON 字符串参数）；prompt 文本仅由用户主动读取，不自动注入模型 |
 | `/flowus reload` | 重新连接并同步工具列表 |
 | `/flowus help` | 显示用法 |
 
@@ -137,7 +141,7 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 插件通过 `settings.section` 槽位（`id: flowus`）向设置面板贡献一个独立页面，用于查看状态并执行授权相关操作：
 
 - **状态指示**：未授权、等待浏览器授权、已授权未连接、已连接（含工具数量）四种状态，使用 `StateDot` 与 `Tag` 呈现。
-- **状态明细**：MCP 地址、工具命名空间、凭据文件路径、授权 scope、令牌过期时间、是否包含刷新令牌、上次同步时间、最近错误。
+- **状态明细**：MCP 地址、工具命名空间、凭据文件路径、授权 scope、令牌过期时间、是否包含刷新令牌、上次同步时间、最近错误。`/flowus status` 还会报告 MCP Resources 与 prompts 的能力与已发现数量。
 - **写入策略与 Skills**：显示 `readOnly` / `writeApproval` 的生效策略，以及已注册的随包 skill 数量与名称。
 - **操作按钮**：登录（未授权时）、重新授权（已授权时）、取消（授权进行中）、重新连接、退出登录、刷新。
 - **工具列表**：当前注册至模型侧的 `mcp__flowus__*` 工具及其简述。
@@ -233,6 +237,7 @@ FlowUs 的 `flowus_create_file_upload` 返回一次性上传事务（`method`、
 | `uploadMaxBytes` | `20971520`（20 MiB） | `/flowus upload` 单个附件允许读取/上传的最大字节数 |
 | `uploadTimeoutMs` | `120000` | 单个附件整笔上传事务（申请地址 → 上传字节 → 追加文件块）的超时 |
 | `publishSkill` | `true` | 把随包的 `SKILL.md` 与 `skills/` 工作流注册到宿主的 skill 注册表 |
+| `publishResources` | `true` | 将 FlowUs 服务器注册到宿主共享的 MCP resource provider（`list_mcp_resources` / `read_mcp_resource`）；宿主没有 `ctx.mcpResources` 时静默跳过 |
 | `maxResultChars` | `32000` | 单次工具结果转发给模型的字符上限，超出时保留首尾并注明省略量（`0` 表示不限制） |
 | `deferToolLoading` | `false` | 以「延迟加载」发布 FlowUs 工具：在支持该能力的路由上，schema 以 `defer_loading` 声明而不进入常驻上下文；不支持的路由会自动忽略该标记 |
 | `maxInstructionChars` | `32000` | 服务器 instructions 进入系统提示词前的字符上限，超出部分截断并在日志中提示（`0` 表示不限制） |
@@ -270,7 +275,7 @@ FlowUs 的 `flowus_create_file_upload` 返回一次性上传事务（`method`、
 - **会话自愈。** 服务器遗忘会话时（JSON-RPC `-32001`，或会话端点 404），插件自动重连一次、重新注册工具列表并重放当前调用，无需人工执行 `/flowus reload`。
 - **瞬时故障退避。** `mcp.flowus.cn` 前面的 nginx 会给出秒级的 503 窗口（实测：所有 MCP 端点同时 503，8 秒后恢复正常）。这类网关拒绝会以指数退避 + 抖动重放（最多 3 次，500ms 起、8s 封顶）；可能已被处理的模糊失败（500/429/连接重置）只对只读工具重放，写操作永不因插件自身重试而重复执行。同步失败后还会自动补试（5s / 15s / 60s），与 DSH 自带 MCP 桥的重连行为一致。
 - **错误脱敏。** SDK 会把响应正文整段塞进错误信息，因此对外（状态快照、设置页、`/flowus status`、模型看到的工具错误）只给出一句短文本：已知状态码转成人话、剥掉标记、压掉空白并截断到 200 字符，网关 HTML 原文只进日志。快照另带 `lastErrorKind`，设置页与 `/flowus status` 会标明「暂时性，插件会自动重试」。
-- **结果上界与调用卡片。** 单个结果转发给模型前按 `maxResultChars` 截断：保留首尾并注明省略了多少字符，结构化内容同样受限，超大内联负载（base64 图片/blob）在保存的原始块中以大小占位。每个工具仍提供 `presentCall` 调用卡片（`kind` 区分读取/搜索与写入，标题给出本次调用的对象）；注意 0.3.0 的内置 Web Client 不消费 `presentCall`/`presentResult`，Web 专用卡片需要走 `tool.call.toolview` 客户端扩展（尚未实现）。
+- **结果上界与调用卡片。** 单个结果转发给模型前按 `maxResultChars` 截断：保留首尾并注明省略了多少字符，结构化内容同样受限，超大内联负载（base64 图片/blob）在保存的原始块中以大小占位。每个工具仍提供 `presentCall` 调用卡片（`kind` 区分读取/搜索与写入，标题给出本次调用的对象）；0.4.0 起 Web 端改用宿主持久化的展示元数据：每个工具定义带 `output.presentationMeta`（`buildPresentationMeta` 只读结果的 `structuredContent` 或完整 JSON 文本，不读参数与正文；标题 120、id 80、url 300 上限，仅接受 http(s) 链接，序列化后不超过 1,500 字符），客户端通过 `tool.call.toolview` 为每个 `mcp__flowus__*` 工具显示 FlowUs 专用卡片（页面/数据库/块/脑图、搜索与列表、工作区目录、错误、原始输出折叠区）。
 - **调用串行化。** FlowUs 服务端限制同一 MCP 会话同时仅允许一个工具调用（并发调用返回 JSON-RPC `-32002`）。插件在会话内以串行队列执行调用，并对并发拒绝执行有限次退避重试，因此模型并行发起多个只读调用不会失败（验证结果：5 个并发调用全部成功）。
 - **命名冲突。** 若 `mcp__flowus__*` 已被其他插件占用，则该次同步整体拒绝，不产生部分发布。
 - **回调校验。** 回调监听只接受 `GET`，并要求唯一且匹配的 `state`（常量时间比较）；不满足者只作答、不结束登录，因此本机任意进程或页面无法取消进行中的授权。监听地址强制为 loopback（RFC 8252 §7.3），帮助页回显的服务器文本经转义并截断。
@@ -290,7 +295,7 @@ npm ci --ignore-scripts --legacy-peer-deps                    # 按锁文件安�
 npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.3.0-rc.2
 npm run link-runtime                                          # 逐包软链到上面这份运行时
 
-npm run check                                                 # 两个类型检查程序 + 离线套件：254 项用例，251 项通过，3 项联网用例跳过
+npm run check                                                 # 两个类型检查程序 + 离线套件：310 项用例，307 项通过，3 项联网用例跳过
 npm audit                                                     # 有锁文件后才能审计依赖
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：3 项
 ```
@@ -326,7 +331,7 @@ $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.3.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 ```
 
 正式发布参见“发布”。
@@ -374,7 +379,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 
 ```powershell
 git push origin main
-git push origin v0.3.0
+git push origin v0.4.0
 ```
 
 `dsh plugin add` 是唯一受支持的安装路径：加载器从 profile 的 `node_modules` 解析该包，客户端半由包内 `exports["./client"]` 提供。
@@ -400,11 +405,11 @@ git push origin v0.3.0
 
 - 图片、音频等富内容块不内联渲染，以占位文本呈现。FlowUs 的工具以文本与 JSON 为主。
 - 不支持 MCP 任务扩展：`execution.taskSupport === "required"` 的工具将被跳过，并在日志中说明原因。
-- 不注册 MCP resources 与 prompts；本插件的范围为工具、命令、写操作护栏、附件上传与设置页。
+- MCP prompts 不注册为宿主的原生 prompts（0.3.0 宿主没有共享 prompts 面），只通过 `/flowus prompt` 由用户查看；MCP resources 在宿主提供 `ctx.mcpResources` 时注册，0.2.x 等没有该服务的宿主上自动跳过。
 - 设置页仅提供状态展示与授权、连接操作；不提供逐工具的交互式开关，工具可见性与写入策略通过 `disabledTools`、`maxTools`、`readOnly`、`writeApproval` 在配置层决定。
 - `writeApproval` 依赖宿主审批通道；headless/CI 等没有审批界面的组合会 fail closed（拒绝写入），请改用 `readOnly` 或关闭该开关。
 - `/flowus upload` 只接受 composer 附件（不读取任意本地路径，也不提供模型可直接调用的上传工具）；一次命令写一个目标页面，附件按顺序上传，暂不支持从 FlowUs 导出到工作区。
-- 0.3.0 的内置 Web Client 不消费 `presentCall`/`presentResult`；Web 端专用工具卡片需要注册 `tool.call.toolview`，本版尚未实现。
+- Web 端 FlowUs 工具卡片依赖宿主的 `tool.call.toolview` 槽位（0.3.0 起）；较老宿主会退回通用工具行。卡片中的原始输出最多显示前 6,000 字符，完整结果仍以工具返回给模型的内容为准。
 - 设置页使用 root 相对的 `/flowus/api`，在 Desktop `file://` 或带路径前缀的挂载下不可用（自 0.2.2 起如此）。
 - 随包 skill 依赖宿主的 `ctx.skills.register()`；没有该服务的宿主上插件照常工作，只是模型看不到这些操作手册。
 - 首次授权必须由用户在浏览器中确认，这是 OAuth 授权码流程的固有要求。
@@ -428,7 +433,8 @@ dsh-flowus/
 │  ├─ oauth-provider.js  # SDK 的 OAuthClientProvider 实现与令牌摘要、过期判断
 │  ├─ callback-server.js # 一次性 loopback 回调监听
 │  ├─ browser.js         # 不依赖 shell 的浏览器启动（含 Windows 候选回退）
-│  ├─ mcp-session.js     # MCP 会话：连接、发现、调用与结果归一化
+│  ├─ mcp-session.js     # MCP 会话：连接、发现、调用、resources/prompts 与结果归一化
+│  ├─ mcp-resources.js   # MCP resource provider 与 prompts 格式化（供 /flowus prompt）
 │  ├─ tool-bridge.js     # MCP JSON Schema 至 DSH defineTool 定义的转换（含 host: independent）
 │  ├─ tool-names.js      # mcp__<server>__<raw> 命名契约
 │  ├─ command-grammar.js # /flowus 语法解析（含 upload）

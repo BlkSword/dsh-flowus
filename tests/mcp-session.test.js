@@ -71,6 +71,32 @@ function fakeSession(options = {}) {
           },
           getServerVersion: () => ({ name: 'FlowUs MCP Server', version: '1.0.0' }),
           getInstructions: () => undefined,
+          getServerCapabilities: () => options.capabilities,
+          listResources: async (params, requestOptions) => {
+            state.resourceCalls = (state.resourceCalls ?? 0) + 1;
+            if (options.onListResources) return options.onListResources(params, requestOptions, state);
+            return { resources: [{ uri: 'flowus://server/overview', name: 'Overview' }] };
+          },
+          listResourceTemplates: async (params, requestOptions) => {
+            state.templateCalls = (state.templateCalls ?? 0) + 1;
+            if (options.onListResourceTemplates) return options.onListResourceTemplates(params, requestOptions, state);
+            return { resourceTemplates: [{ uriTemplate: 'openapi://operations/{operationId}', name: 'Operation' }] };
+          },
+          readResource: async (params, requestOptions) => {
+            state.readCalls = (state.readCalls ?? 0) + 1;
+            if (options.onReadResource) return options.onReadResource(params, requestOptions, state);
+            return { contents: [{ uri: params.uri, mimeType: 'application/json', text: '{}' }] };
+          },
+          listPrompts: async (params, requestOptions) => {
+            state.promptCalls = (state.promptCalls ?? 0) + 1;
+            if (options.onListPrompts) return options.onListPrompts(params, requestOptions, state);
+            return { prompts: [{ name: 'flowus-api-overview', description: 'overview' }] };
+          },
+          getPrompt: async (params, requestOptions) => {
+            state.getPromptCalls = (state.getPromptCalls ?? 0) + 1;
+            if (options.onGetPrompt) return options.onGetPrompt(params, requestOptions, state);
+            return { messages: [{ role: 'user', content: { type: 'text', text: 'guide' } }] };
+          },
         },
         transport: {},
       };
@@ -463,4 +489,233 @@ test('a cancelled call stops waiting for its retry', async () => {
   });
   await session.connect();
   await assert.rejects(session.callTool('flowus_search_text', {}, { idempotent: true, signal: controller.signal }), /cancelled/u);
+});
+
+// --- MCP resource and prompt operations (the shared host surfaces) ---
+
+test('capabilities default to false, follow the connect handshake and reset on close', async () => {
+  const { session } = fakeSession({ capabilities: { tools: { listChanged: true }, resources: { subscribe: true }, prompts: { listChanged: true } } });
+  assert.deepEqual(session.capabilities, { tools: false, resources: false, prompts: false }, 'nothing advertised before connect');
+  const handshake = await session.connect();
+  assert.deepEqual(handshake.capabilities, { tools: true, resources: true, prompts: true });
+  assert.deepEqual(session.capabilities, { tools: true, resources: true, prompts: true });
+  await session.close();
+  assert.deepEqual(session.capabilities, { tools: false, resources: false, prompts: false });
+});
+
+test('a server that advertises only tools reports resources and prompts as false', async () => {
+  const { session } = fakeSession({ capabilities: { tools: {} } });
+  await session.connect();
+  assert.deepEqual(session.capabilities, { tools: true, resources: false, prompts: false });
+});
+
+test('a missing capability bag connects cleanly and reports all false', async () => {
+  const { session } = fakeSession();
+  const handshake = await session.connect();
+  assert.deepEqual(handshake.capabilities, { tools: false, resources: false, prompts: false });
+});
+
+test('resources/list forwards the cursor and the cancellation signal', async () => {
+  const seen = [];
+  const { session } = fakeSession({
+    capabilities: { resources: {} },
+    onListResources: (params, options) => {
+      seen.push({ params, signal: options?.signal });
+      return { resources: [{ uri: 'flowus://server/overview' }] };
+    },
+  });
+  await session.connect();
+  const signal = new AbortController().signal;
+  const result = await session.listResources({ cursor: 'c2', signal });
+  assert.deepEqual(result, { resources: [{ uri: 'flowus://server/overview' }] });
+  assert.deepEqual(seen[0].params, { cursor: 'c2' });
+  assert.equal(seen[0].signal, signal);
+
+  await session.listResources();
+  assert.equal(seen[1].params, undefined, 'no cursor omits the params object');
+});
+
+test('resources/templates/list forwards the cursor', async () => {
+  const seen = [];
+  const { session } = fakeSession({
+    capabilities: { resources: {} },
+    onListResourceTemplates: (params) => {
+      seen.push(params);
+      return { resourceTemplates: [{ uriTemplate: 'openapi://operations/{id}' }] };
+    },
+  });
+  await session.connect();
+  assert.deepEqual(await session.listResourceTemplates({ cursor: 't1' }), { resourceTemplates: [{ uriTemplate: 'openapi://operations/{id}' }] });
+  assert.deepEqual(seen[0], { cursor: 't1' });
+});
+
+test('resources/read validates the uri and returns the SDK result', async () => {
+  const seen = [];
+  const { session } = fakeSession({
+    capabilities: { resources: {} },
+    onReadResource: (params) => {
+      seen.push(params);
+      return { contents: [{ uri: params.uri, mimeType: 'application/json', text: '{"ok":true}' }] };
+    },
+  });
+  await session.connect();
+  const result = await session.readResource('openapi://schemas');
+  assert.deepEqual(result, { contents: [{ uri: 'openapi://schemas', mimeType: 'application/json', text: '{"ok":true}' }] });
+  assert.deepEqual(seen[0], { uri: 'openapi://schemas' });
+  await assert.rejects(session.readResource(''), /non-empty uri/u);
+  await assert.rejects(session.readResource('   '), /non-empty uri/u);
+  assert.equal(seen.length, 1, 'an invalid uri never reaches the server');
+});
+
+test('prompts/list passes the cursor and prompts/get passes name and stringified arguments', async () => {
+  const listed = [];
+  const fetched = [];
+  const { session } = fakeSession({
+    capabilities: { prompts: {} },
+    onListPrompts: (params) => {
+      listed.push(params);
+      return { prompts: [{ name: 'flowus-api-overview' }] };
+    },
+    onGetPrompt: (params) => {
+      fetched.push(params);
+      return { messages: [{ role: 'user', content: { type: 'text', text: 'guide' } }] };
+    },
+  });
+  await session.connect();
+  assert.deepEqual(await session.listPrompts({ cursor: 'p2' }), { prompts: [{ name: 'flowus-api-overview' }] });
+  assert.deepEqual(listed[0], { cursor: 'p2' });
+  await session.listPrompts();
+  assert.equal(listed[1], undefined);
+
+  const result = await session.getPrompt('flowus-operation-guide', { toolName: 'flowus_create_page', limit: 3, verbose: true });
+  assert.equal(result.messages.length, 1);
+  assert.deepEqual(fetched[0], { name: 'flowus-operation-guide', arguments: { toolName: 'flowus_create_page', limit: '3', verbose: 'true' } });
+
+  await session.getPrompt('flowus-api-overview');
+  assert.deepEqual(fetched[1], { name: 'flowus-api-overview', arguments: {} });
+
+  await assert.rejects(session.getPrompt('', {}), /non-empty name/u);
+  await assert.rejects(session.getPrompt('p', null), /plain object/u);
+  await assert.rejects(session.getPrompt('p', { nested: { a: 1 } }), /nested/u);
+  assert.equal(fetched.length, 2, 'invalid prompt arguments never reach the server');
+});
+
+test('a lost session during a resource read reconnects once and retries', async () => {
+  let reads = 0;
+  const { session, state } = fakeSession({
+    capabilities: { resources: {} },
+    onReadResource: (params) => {
+      reads += 1;
+      if (reads === 1) throw sessionMissing();
+      return { contents: [{ uri: params.uri, text: 'after-recovery' }] };
+    },
+  });
+  await session.connect();
+  const result = await session.readResource('flowus://server/overview');
+  assert.equal(result.contents[0].text, 'after-recovery');
+  assert.equal(reads, 2);
+  assert.equal(state.connects, 2, 'reconnected exactly once');
+  assert.equal(state.lists, 1, 'the tool list was re-registered after the reconnect');
+});
+
+test('a lost session during a resource list reconnects once and retries', async () => {
+  let lists = 0;
+  const { session } = fakeSession({
+    capabilities: { resources: {} },
+    onListResources: () => {
+      lists += 1;
+      if (lists === 1) throw sessionMissing();
+      return { resources: [{ uri: 'flowus://server/overview' }] };
+    },
+  });
+  await session.connect();
+  assert.equal((await session.listResources()).resources.length, 1);
+  assert.equal(lists, 2);
+});
+
+test('a transient gateway failure retries an idempotent resource list, but not a resource read', async () => {
+  let lists = 0;
+  const { session } = fakeSession({
+    capabilities: { resources: {} },
+    onListResources: () => {
+      lists += 1;
+      if (lists === 1) throw gatewayFailure(503);
+      return { resources: [] };
+    },
+  });
+  await session.connect();
+  assert.deepEqual(await session.listResources(), { resources: [] });
+  assert.equal(lists, 2);
+
+  let reads = 0;
+  const other = fakeSession({
+    capabilities: { resources: {} },
+    onReadResource: () => {
+      reads += 1;
+      throw gatewayFailure(503);
+    },
+  });
+  await other.session.connect();
+  await assert.rejects(other.session.readResource('x://y'), (error) => {
+    assert.match(error.message, /503/u);
+    return true;
+  });
+  assert.equal(reads, 1, 'a read is not replayed after an ambiguous failure');
+});
+
+test('concurrent resource operations share the serial lane with tool calls', async () => {
+  const events = [];
+  let active = 0;
+  let maxActive = 0;
+  const track = async (label) => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    events.push(`start-${label}`);
+    await sleep(10);
+    events.push(`end-${label}`);
+    active -= 1;
+  };
+  const { session } = fakeSession({
+    capabilities: { resources: {}, prompts: {} },
+    onReadResource: async () => {
+      await track('read');
+      return { contents: [] };
+    },
+    onListPrompts: async () => {
+      await track('list');
+      return { prompts: [] };
+    },
+    onGetPrompt: async () => {
+      await track('prompt');
+      return { messages: [] };
+    },
+    onCall: async () => {
+      await track('call');
+      return { content: [{ type: 'text', text: 'ok' }] };
+    },
+  });
+  await session.connect();
+  await Promise.all([
+    session.readResource('x://1'),
+    session.listPrompts(),
+    session.getPrompt('p'),
+    session.callTool('flowus_help', {}),
+  ]);
+  assert.equal(maxActive, 1, 'never more than one request in flight on this session');
+  assert.equal(events.length, 8);
+});
+
+test('resource and prompt operations require a connected session', async () => {
+  const { session } = fakeSession({ capabilities: { resources: {}, prompts: {} } });
+  await assert.rejects(session.listResources(), /not connected/u);
+  await assert.rejects(session.listResourceTemplates(), /not connected/u);
+  await assert.rejects(session.readResource('x://y'), /not connected/u);
+  await assert.rejects(session.listPrompts(), /not connected/u);
+  await assert.rejects(session.getPrompt('p'), /not connected/u);
+});
+
+test('a fresh session that never connected advertises no capabilities', () => {
+  const { session } = fakeSession({ capabilities: { resources: {}, prompts: {} } });
+  assert.deepEqual(session.capabilities, { tools: false, resources: false, prompts: false });
+  assert.equal(JSON.stringify(session.capabilities), '{"tools":false,"resources":false,"prompts":false}');
 });
