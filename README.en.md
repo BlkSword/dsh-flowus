@@ -23,7 +23,7 @@ The DSH package `@deepseek-ai/dsh-mcp-client` supports `stdio` and `streamable-h
 
 | Item | Requirement |
 | --- | --- |
-| DSH | `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2` or `0.3.0-rc.3` (see Compatibility) |
+| DSH | `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2`, `0.3.0-rc.3` or `0.3.0-rc.4` (see Compatibility) |
 | Node.js | The plugin itself needs `>= 22`; DSH 0.2.2 requires `>= 24.9.0` and DSH 0.3.0 requires `^24.22.3 \|\| >=26.13.1` |
 
 ## Installation
@@ -76,7 +76,7 @@ Restart `dsh web` and reload the browser page. The client entry graph (`window._
 
 ## Compatibility
 
-This release (0.4.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2` and `0.3.0-rc.3`, and no other versions. The peer dependencies and the compatibility record name exactly those six releases.
+This release (0.4.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`, and no other versions. The peer dependencies and the compatibility record name exactly those seven releases.
 
 | DSH release | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -86,12 +86,13 @@ This release (0.4.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`
 | `0.2.2-rc.5` | `~4.1.0` | `~3.19.0` |
 | `0.3.0-rc.2` | `~4.2.0` | `~3.20.0` |
 | `0.3.0-rc.3` | `~4.2.0` | `~3.20.0` |
+| `0.3.0-rc.4` | `~4.2.0` | `~3.20.0` |
 
-The `@deepseek-ai/dsh-*` peer dependencies use one exact-version disjunction, `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.3` (`dsh-mcp-resources` is an optional peer new in 0.4.0), while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` use the paired ranges `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` and `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`. Every `@deepseek-ai/*` package is provided by the active dsh profile and must not be added as a separate dependency.
+The `@deepseek-ai/dsh-*` peer dependencies use one exact-version disjunction, `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4` (`dsh-mcp-resources` is an optional peer new in 0.4.0), while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` use the paired ranges `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` and `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`. Every `@deepseek-ai/*` package is provided by the active dsh profile and must not be added as a separate dependency.
 
 The prerelease range clauses are required rather than cosmetic: a prerelease version satisfies a range only when a comparator carries a prerelease identifier on the same `major.minor.patch`, so `~4.0.4` does not accept `4.0.5-alpha.1`, and `0.2.0-rc.2` does not accept `0.2.1-alpha.1`.
 
-**What 0.4.0 adds.** MCP resources through the host's shared `list_mcp_resources` / `read_mcp_resource` tools (on by default; `publishResources: false` opts out), MCP prompts through the human-invoked `/flowus prompt [name] [jsonArgs]`, and FlowUs tool-call cards in the Web client (`tool.call.toolview` entries for every `mcp__flowus__*` tool, with result meta produced by `buildPresentationMeta`). Compatibility widens from 0.3.0-rc.2 to 0.3.0-rc.3, which is also in the CI matrix (Node 24.22.3). Resource and prompt paths are covered by offline tests only; no live FlowUs workspace was exercised for this release.
+**What 0.4.0 adds.** MCP resources through the host's shared `list_mcp_resources` / `read_mcp_resource` tools (on by default; `publishResources: false` opts out), MCP prompts through the human-invoked `/flowus prompt [name] [jsonArgs]`, and FlowUs tool-call cards in the Web client (`tool.call.toolview` entries for every `mcp__flowus__*` tool, with result meta produced by `buildPresentationMeta`). Compatibility widens from 0.3.0-rc.2 to 0.3.0-rc.3 and 0.3.0-rc.4, both of which are also in the CI matrix (Node 24.22.3). Resource and prompt paths are covered by offline tests only; no live FlowUs workspace was exercised for this release.
 
 **Adapting to the 0.3.0 line (retained).** On `0.3.0-rc.2` (with `cordis@4.2.0`, `schemastery@3.20.0`, `dsh-tools@0.3.0-rc.2`) both typecheck programs pass and the offline suite reports 254 tests, 251 passed, 0 failed and 3 live tests skipped; typecheck and the offline suite pass on all five declared releases; on a real DSH 0.3.0-rc.2, a packed tarball installed without an exemption, `dsh web` booted, and the settings page (Chinese and English) plus the Plugins page were exercised in headless Chrome with zero console errors. That line brought the following host changes, all handled here:
 

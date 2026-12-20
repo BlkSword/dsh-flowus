@@ -42,8 +42,9 @@ All notable changes to this plugin are documented here. The format follows
 
 - **Compatibility extended to DSH `0.3.0-rc.3`.** `engines.dsh`,
   `dsh.compatibility`, the exact-version peer disjunction for
-  `@deepseek-ai/dsh-*` and the CI matrix now include `0.3.0-rc.3` (Node
-  24.22.3); `@deepseek-ai/dsh-mcp-resources` joins the optional peers.
+  `@deepseek-ai/dsh-*` and the CI matrix now include `0.3.0-rc.3` and
+  `0.3.0-rc.4` (Node 24.22.3); `@deepseek-ai/dsh-mcp-resources` joins the
+  optional peers.
   The earlier releases (`0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`,
   `0.2.2-rc.5`, `0.3.0-rc.2`) remain declared and unchanged.
 - **Version 0.4.0.** `/flowus status`, the settings page and the MCP client
@@ -52,10 +53,12 @@ All notable changes to this plugin are documented here. The format follows
 ### Compatibility
 
 - Both typecheck programs and the 310-test offline suite (307 passed, 0
-  failed, 3 live tests skipped) pass on `0.3.0-rc.3` with Node 24.14.0. The
-  resource and prompt paths are covered by offline tests only; no live FlowUs
-  workspace was exercised for this release.
-- `0.3.0-rc.4`, `0.2.1-alpha.3` and `0.2.1-alpha.4` remain unclaimed.
+  failed, 3 live tests skipped) pass on `0.3.0-rc.4` (cordis 4.2.1,
+  schemastery 3.20.1, dsh-tools 0.3.0-rc.4) with Node 24.14.0; the same
+  suite passed on `0.3.0-rc.3` before rc.4 was declared. The resource and
+  prompt paths are covered by offline tests only; no live FlowUs workspace
+  was exercised for this release.
+- `0.2.1-alpha.3` and `0.2.1-alpha.4` remain unclaimed.
 
 ## 0.3.0
 

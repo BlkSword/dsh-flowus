@@ -23,7 +23,7 @@ DSH 内置的 `@deepseek-ai/dsh-mcp-client` 支持 `stdio` 与 `streamable-http`
 
 | 项 | 要求 |
 | --- | --- |
-| DSH | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`（见“兼容性”） |
+| DSH | `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`（见“兼容性”） |
 | Node.js | 插件自身 `>= 22`；DSH 0.2.2 要求 `>= 24.9.0`，DSH 0.3.0 要求 `^24.22.3 \|\| >=26.13.1` |
 
 ## 安装
@@ -76,7 +76,7 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 
 ## 兼容性
 
-本版本（0.4.0）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`，不支持其他版本。peer 依赖与兼容性记录仅声明这六个版本。
+本版本（0.4.0）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`，不支持其他版本。peer 依赖与兼容性记录仅声明这七个版本。
 
 | DSH 版本 | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -86,12 +86,13 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 | `0.2.2-rc.5` | `~4.1.0` | `~3.19.0` |
 | `0.3.0-rc.2` | `~4.2.0` | `~3.20.0` |
 | `0.3.0-rc.3` | `~4.2.0` | `~3.20.0` |
+| `0.3.0-rc.4` | `~4.2.0` | `~3.20.0` |
 
-peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.3`（`dsh-mcp-resources` 是 0.4.0 新增的可选 peer）；`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 采用成对范围 `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` 与 `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`。上述 `@deepseek-ai/*` 包均由当前 dsh profile 提供，不应另行添加依赖。
+peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-rc.2 || 0.2.1-alpha.1 || 0.2.1-alpha.2 || 0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4`（`dsh-mcp-resources` 是 0.4.0 新增的可选 peer）；`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 采用成对范围 `~4.0.4 || ~4.0.5-alpha.1 || ~4.1.0 || ~4.2.0` 与 `~3.18.4 || ~3.18.5-alpha.1 || ~3.19.0 || ~3.20.0`。上述 `@deepseek-ai/*` 包均由当前 dsh profile 提供，不应另行添加依赖。
 
 预发布版本的范围分支是必需项：预发布版本仅在比较符于同一 `major.minor.patch` 上带预发布标识时才满足范围，因此 `~4.0.4` 不接受 `4.0.5-alpha.1`，`0.2.0-rc.2` 亦不接受 `0.2.1-alpha.1`。
 
-**0.4.0 的能力。** MCP resources（经宿主共享的 `list_mcp_resources` / `read_mcp_resource` 工具读取，默认开启，`publishResources: false` 可关）、通过 `/flowus prompt [name] [jsonArgs]` 人工查看的 MCP prompts、以及 Web 端 FlowUs 工具调用卡片（`tool.call.toolview` 注册全部 `mcp__flowus__*` 工具，结果元数据由 `buildPresentationMeta` 投影）。兼容范围从 0.3.0-rc.2 扩到 0.3.0-rc.3；CI 矩阵也加入 rc.3（Node 24.22.3）。资源与 prompts 路径只有离线测试覆盖，本次未对真实 FlowUs 工作区做联网验证。
+**0.4.0 的能力。** MCP resources（经宿主共享的 `list_mcp_resources` / `read_mcp_resource` 工具读取，默认开启，`publishResources: false` 可关）、通过 `/flowus prompt [name] [jsonArgs]` 人工查看的 MCP prompts、以及 Web 端 FlowUs 工具调用卡片（`tool.call.toolview` 注册全部 `mcp__flowus__*` 工具，结果元数据由 `buildPresentationMeta` 投影）。兼容范围从 0.3.0-rc.2 扩到 0.3.0-rc.3 与 0.3.0-rc.4；CI 矩阵也加入二者（Node 24.22.3）。资源与 prompts 路径只有离线测试覆盖，本次未对真实 FlowUs 工作区做联网验证。
 
 **0.3.0 线的适配记录（保留）。** 在 `0.3.0-rc.2`（配套 `cordis@4.2.0`、`schemastery@3.20.0`、`dsh-tools@0.3.0-rc.2`）上：两个类型检查程序均通过，离线套件 254 项、251 通过、0 失败、3 项联网跳过；五个声明版本的类型检查与离线套件全部通过；真实 DSH 0.3.0-rc.2 上完成了 tarball 安装、`dsh web` 启动、设置页（中/英文）与 Plugins 页的无头 Chrome 实测，控制台零错误。这条线带来以下宿主变化，本版已适配：
 
