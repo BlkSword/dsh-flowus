@@ -25,6 +25,7 @@ function fakeHarness() {
   const sections = [];
   const skills = new Map();
   const resources = new Map();
+  const routes = [];
   ctx.provide('tools', {
     register: (definition) => {
       if (tools.has(definition.name)) throw new Error(`duplicate tool ${definition.name}`);
@@ -60,7 +61,17 @@ function fakeHarness() {
       return () => resources.delete(server);
     },
   });
-  return { ctx, tools, commands, sections, skills, resources };
+  ctx.provide('webServer', {
+    register: (route) => {
+      if (routes.some((entry) => entry.kind === route.kind && entry.path === route.path)) {
+        throw new Error(`duplicate route ${route.kind} ${route.path}`);
+      }
+      routes.push(route);
+      return () => { const index = routes.indexOf(route); if (index >= 0) routes.splice(index, 1); };
+    },
+  });
+  ctx.provide('connection', { requestRejection: () => undefined });
+  return { ctx, tools, commands, sections, skills, resources, routes };
 }
 
 /** @returns {Promise<{ ctx: Context, tools: Map<string, any>, commands: Map<string, any>, sections: any[], statePath: string }>} */
@@ -139,6 +150,37 @@ test('apply registers /flowus and a system-prompt section without publishing too
   }
 });
 
+test('scope routes are registered and persist per-session selections', async () => {
+  const { routes, statePath, dispose } = await boot();
+  try {
+    const scopeRoutes = routes.filter((route) => route.path.startsWith('/flowus/api/scope'));
+    assert.equal(scopeRoutes.length, 3);
+    const exchange = (method, url, body) => {
+      const chunks = [];
+      const res = { statusCode: undefined, headers: {}, setHeader(name, value) { this.headers[name.toLowerCase()] = value; }, end(value) { if (value !== undefined) chunks.push(String(value)); } };
+      const req = { method, url, resume() {}, async *[Symbol.asyncIterator]() { if (body !== undefined) yield Buffer.from(JSON.stringify(body)); } };
+      return { req, res, body: () => (chunks.length === 0 ? undefined : JSON.parse(chunks.join(''))) };
+    };
+    const set = exchange('POST', '/flowus/api/scope/set', { sessionId: 'session-a', pages: [{ id: 'page-1', title: 'Page one' }] });
+    await scopeRoutes[1].handler(set.req, set.res);
+    assert.equal(set.res.statusCode, 200);
+    assert.deepEqual(set.body(), { ok: true, snapshot: { sessionId: 'session-a', selected: [{ id: 'page-1', title: 'Page one' }] } });
+    const get = exchange('GET', '/flowus/api/scope?sessionId=session-a');
+    await scopeRoutes[0].handler(get.req, get.res);
+    assert.deepEqual(get.body().snapshot.selected, [{ id: 'page-1', title: 'Page one' }]);
+    const stored = JSON.parse(await readFile(join(statePath, '..', 'scopes.json'), 'utf8'));
+    assert.deepEqual(stored.sessions['session-a'].pages, [{ id: 'page-1', title: 'Page one' }]);
+    const clear = exchange('POST', '/flowus/api/scope/clear', { sessionId: 'session-a' });
+    await scopeRoutes[2].handler(clear.req, clear.res);
+    assert.deepEqual(clear.body().snapshot.selected, []);
+    const after = exchange('GET', '/flowus/api/scope?sessionId=session-a');
+    await scopeRoutes[0].handler(after.req, after.res);
+    assert.deepEqual(after.body().snapshot.selected, []);
+  } finally {
+    await dispose();
+  }
+  assert.equal(routes.length, 0, 'unloading the plugin withdraws every route');
+});
 test('the shipped FlowUs skills are registered and released with the plugin', async () => {
   const { skills, dispose } = await boot();
   try {

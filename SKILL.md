@@ -32,6 +32,13 @@ per session and answers a parallel second call with JSON-RPC `-32002`. Run them
 serially; if a call still returns `-32002`, retry that call once with a short
 backoff instead of reordering the workflow.
 
+**Respect the conversation's FlowUs page scope.** The user may select specific
+FlowUs pages in the composer's `FlowUs pages` control. When that scope is
+active, only those pages are visible: search/list results are filtered and
+calls targeting other pages are denied. If a call is denied by the scope, tell
+the user and let them adjust the FlowUs pages control; do not try another route
+to the same page.
+
 **Bind every ID from something you read.** IDs come from a read result or a
 creation result. A placeholder or remembered ID left in a write request is the
 most common cause of a failed write, and a plausible-looking wrong ID is worse

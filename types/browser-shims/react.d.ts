@@ -15,3 +15,5 @@ export function useEffect(effect: () => void | (() => void), dependencies?: read
 export function useCallback<T extends (...args: any[]) => any>(callback: T, dependencies?: readonly unknown[]): T;
 
 export function useMemo<T>(factory: () => T, dependencies?: readonly unknown[]): T;
+
+export function useRef<T>(initial: T): { current: T };

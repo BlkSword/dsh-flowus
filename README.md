@@ -12,6 +12,8 @@ DeepSeek Harness（DSH）的 FlowUs 集成插件。该插件在宿主进程内�
 - **写操作护栏。** `readOnly` 让写工具不上线并拒绝直接写入；`writeApproval` 通过宿主 `tools/pre-execute` 与审批服务，在覆盖式更新、移动、回收站恢复等「危险写入」（或全部写入）前要求用户确认，补上仅靠提示词约束的缺口。
 - **附件上传通道。** 在输入框附带文件后运行 `/flowus upload <page_id>`，上传事务（申请地址 → 上传字节 → 追加文件块）全部在宿主内完成，上传 URL 与 headers 不进入模型上下文、命令输出或日志。
 - **设置面板页面。** 设置面板中的独立 FlowUs 页面：授权与连接状态、写入策略、随包 Skills、服务器版本、工具目录（可按名称或描述搜索，并标注只读/写入），以及授权、重连、登出、刷新操作；凭据路径与授权地址可一键复制，登录等待期间自动轮询，切回标签页时立即刷新。
+- **对话内工具调用行。** 0.5.0 起 FlowUs 工具调用采用与宿主 ToolRow 一致的紧凑行：前置文档图标、稳定的 `FlowUs · 动作` 标题、弱化摘要与状态标签；页面结果给一个圆角「在 FlowUs 中打开」胶囊，搜索/列表结果给最多 5 个圆角标题胶囊，工作区目录给条目数。对话里不再显示原始输出、JSON、ID 或裸 URL，完整结果仍返回给模型。
+- **按会话的 FlowUs 页面范围。** 输入框工具行左侧的 `FlowUs 页面` 圆角控件打开可搜索的页面清单，按当前对话勾选 Agent 可见的页面；不选则不受限。宿主在工具边界强制执行：直接调用必须命中已选页面，搜索/列表/目录结果按所选页面过滤，无法确认目标的调用会被拒绝；选择保存在 `<DSH_HOME>/flowus/scopes.json`，不影响其他对话。
 - **系统提示词段落。** 将服务器 instructions、当前工具目录与生效的写入策略并入系统提示词；未授权时给出明确的操作指引。
 - **随包发布的 FlowUs Skills。** 根目录的 `SKILL.md`（操作总则）与 `skills/` 下的三个工作流（周报、会议纪要、回收站与恢复）随包发布；宿主提供 `ctx.skills` 时注册为运行时 skill（`source: bundled`），在 0.3.0 中同时可被模型调用和用户在技能菜单中直接调用。项目内同名 skill 优先级更高，可覆盖它们。
 
@@ -153,6 +155,17 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 
 授权采用先返回后轮询的方式：`POST /flowus/api/login` 立即返回，浏览器授权在后台执行（上限为 `loginTimeoutMs`）；页面在等待期间每 1.5 秒刷新一次状态，因此不会长时间占用 HTTP 请求。
 
+## 对话内页面范围
+
+输入框工具行左侧的 `FlowUs 页面` 圆角控件用于按会话限定 Agent 可见的 FlowUs 页面：
+
+1. 点击控件，宿主读取当前 FlowUs 工作区目录（`flowus_list_workspace_directory`），弹出可搜索的页面清单。
+2. 勾选页面即保存到当前会话；控件显示 `FlowUs 页面 · N`。不勾选任何页面表示不限制。
+3. 范围启用后，宿主在 `tools/pre-execute` 拒绝目标不在所选页面的 FlowUs 调用，在 `tools/post-execute` 过滤搜索/列表/工作区目录结果；模型与展示元数据都看不到范围外页面。
+4. 选择按会话保存在 `<DSH_HOME>/flowus/scopes.json`，不会影响其他对话。清除范围后恢复默认行为。
+
+当前限制：范围按页面/数据库/脑图 ID 精确匹配；块级工具只允许所选页面 ID 作为 `block_id`（页面根块），嵌套块 ID 会被拒绝，读取页面正文可用 `flowus_get_page_markdown`；无法确认目标的调用会被拒绝。范围只控制可见性，写入仍受 `readOnly` / `writeApproval` 约束。
+
 ## 写操作护栏
 
 FlowUs 工具里有一半会改数据：`trash_*` / `restore_*` 是软删除，可以恢复；`update_page`、`update_block`、`edit_page_text`、`mutate_database`、`update_database_view`（整字段替换、`page_sort` 全量替换）与 `move_page` 属于覆盖式或结构性修改，FlowUs 侧没有版本历史。两个配置项构成运行时护栏（默认都关闭，不改变现有行为）：
@@ -276,13 +289,14 @@ FlowUs 的 `flowus_create_file_upload` 返回一次性上传事务（`method`、
 - **会话自愈。** 服务器遗忘会话时（JSON-RPC `-32001`，或会话端点 404），插件自动重连一次、重新注册工具列表并重放当前调用，无需人工执行 `/flowus reload`。
 - **瞬时故障退避。** `mcp.flowus.cn` 前面的 nginx 会给出秒级的 503 窗口（实测：所有 MCP 端点同时 503，8 秒后恢复正常）。这类网关拒绝会以指数退避 + 抖动重放（最多 3 次，500ms 起、8s 封顶）；可能已被处理的模糊失败（500/429/连接重置）只对只读工具重放，写操作永不因插件自身重试而重复执行。同步失败后还会自动补试（5s / 15s / 60s），与 DSH 自带 MCP 桥的重连行为一致。
 - **错误脱敏。** SDK 会把响应正文整段塞进错误信息，因此对外（状态快照、设置页、`/flowus status`、模型看到的工具错误）只给出一句短文本：已知状态码转成人话、剥掉标记、压掉空白并截断到 200 字符，网关 HTML 原文只进日志。快照另带 `lastErrorKind`，设置页与 `/flowus status` 会标明「暂时性，插件会自动重试」。
-- **结果上界与调用卡片。** 单个结果转发给模型前按 `maxResultChars` 截断：保留首尾并注明省略了多少字符，结构化内容同样受限，超大内联负载（base64 图片/blob）在保存的原始块中以大小占位。每个工具仍提供 `presentCall` 调用卡片（`kind` 区分读取/搜索与写入，标题给出本次调用的对象）；0.4.0 起 Web 端改用宿主持久化的展示元数据：每个工具定义带 `output.presentationMeta`（`buildPresentationMeta` 只读结果的 `structuredContent` 或完整 JSON 文本，不读参数与正文；标题 120、id 80、url 300 上限，仅接受 http(s) 链接，序列化后不超过 1,500 字符），客户端通过 `tool.call.toolview` 为每个 `mcp__flowus__*` 工具显示 FlowUs 专用卡片（页面/数据库/块/脑图、搜索与列表、工作区目录、错误、原始输出折叠区）。
+- **结果上界与调用行。** 单个结果转发给模型前按 `maxResultChars` 截断：保留首尾并注明省略了多少字符，结构化内容同样受限，超大内联负载（base64 图片/blob）在保存的原始块中以大小占位。每个工具仍提供 `presentCall` 调用卡片（`kind` 区分读取/搜索与写入，标题给出本次调用的对象）；0.4.0 起每个工具定义带 `output.presentationMeta`（`buildPresentationMeta` 只读结果的 `structuredContent` 或完整 JSON 文本，不读参数与正文；标题 120、id 80、url 300 上限，仅接受 http(s) 链接，序列化后不超过 1,500 字符）。0.5.0 起客户端通过 `tool.call.toolview` 把每个 `mcp__flowus__*` 调用渲染为与宿主 ToolRow 一致的紧凑行：前置文档图标、稳定的 `FlowUs · 动作` 标题、弱化摘要与状态标签；页面/数据库/块/脑图结果给一个圆角「在 FlowUs 中打开」胶囊，搜索/列表给最多 5 个圆角标题胶囊，工作区目录给条目数；不再渲染原始输出、JSON、ID 或裸 URL，完整结果仍返回给模型。
 - **调用串行化。** FlowUs 服务端限制同一 MCP 会话同时仅允许一个工具调用（并发调用返回 JSON-RPC `-32002`）。插件在会话内以串行队列执行调用，并对并发拒绝执行有限次退避重试，因此模型并行发起多个只读调用不会失败（验证结果：5 个并发调用全部成功）。
 - **命名冲突。** 若 `mcp__flowus__*` 已被其他插件占用，则该次同步整体拒绝，不产生部分发布。
 - **回调校验。** 回调监听只接受 `GET`，并要求唯一且匹配的 `state`（常量时间比较）；不满足者只作答、不结束登录，因此本机任意进程或页面无法取消进行中的授权。监听地址强制为 loopback（RFC 8252 §7.3），帮助页回显的服务器文本经转义并截断。
 - **凭据绑定。** 存储的凭据记录其所属资源 URL；当配置的 `serverUrl` 指向另一资源时，插件拒绝出示令牌并提示重新授权，而不会把 FlowUs 令牌发给第三方端点。
 - **工具可见性。** `disabledTools` 与 `readOnly` 在发布前按模式过滤一整代工具，公开名与服务器原始名都参与匹配，`*` 为通配；过滤发生在 `maxTools` 截断之前，被隐藏的工具在日志中逐个列出。这让「只读工作区」不再需要靠 `maxTools` 切断工具表。
 - **写操作护栏。** `readOnly` 在发布层隐藏写工具，并在 `tools/pre-execute` 对漏网写入返回 `deny`；`writeApproval` 对模型发起的命中写入返回 `ask`，由宿主审批服务处理。两个开关默认关闭；设置页与 `/flowus status` 显示当前生效策略。
+- **按会话页面范围。** 输入框 `conversation.input.left` 的 `FlowUs 页面` 控件通过 `/flowus/api/scope*` 读写当前会话选择，持久化到 `<DSH_HOME>/flowus/scopes.json`。`tools/pre-execute` 在范围启用时要求 FlowUs 调用的目标 ID 属于所选页面（含嵌套 body 的 `parent_id` 等），无法确认目标则拒绝；`tools/post-execute` 对搜索、列表、工作区目录结果按所选页面过滤并重建 `text`/`blocks`/`structuredContent`，使模型与展示元数据都看不到范围外页面。全局元数据读取（help/get_space/用户查询）保持可用；未选择任何页面时不加限制。
 - **附件上传。** `/flowus upload <page_id>` 在宿主内完成 `create_file_upload` → 字节上传 → `append_hosted_file` 的整笔事务；上传地址与 headers 不离开宿主闭包，错误文本做脱敏，字节数与事务 `size` 不一致时拒绝追加。附件读取走 `ctx.attachments`，不读取任意本地路径。
 - **随包 Skills。** 宿主提供 `ctx.skills` 时，插件把根 `SKILL.md` 与 `skills/` 下的三个工作流注册为运行时 skill（`source: bundled`、`resourceBase` 为不透明描述）；单个注册失败、宿主没有 skill 服务或注册表拒绝重复名，都只记日志，绝不影响其余 skill 与工具加载。
 - **设置页实现与鉴权。** 宿主侧通过 `ctx.webServer.register` 注册 `/flowus/api/*`；0.3.0 上路由声明 `auth: 'required'` 并由 handler 校验准入 peer 为本地 owner，0.2.x 上沿用 `connection.requestRejection`。客户端侧为 `window.__ModuleLoader__` 形式的 classic script（`lib/client.js`，无需构建步骤），注册至 `settings.section` 槽位；两侧通过 `fetch` 与 JSON 快照通信，未引入自定义 RPC 协议。
@@ -296,7 +310,7 @@ npm ci --ignore-scripts --legacy-peer-deps                    # 按锁文件安�
 npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.3.0-rc.2
 npm run link-runtime                                          # 逐包软链到上面这份运行时
 
-npm run check                                                 # 两个类型检查程序 + 离线套件：310 项用例，307 项通过，3 项联网用例跳过
+npm run check                                                 # 两个类型检查程序 + 离线套件：324 项用例，321 项通过，3 项联网用例跳过
 npm audit                                                     # 有锁文件后才能审计依赖
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：3 项
 ```
@@ -322,9 +336,11 @@ $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：
 | `tests/tool-bridge.test.js` | MCP JSON Schema 至 DSH 参数 DSL 的转换与输出契约（以 DSH 自身的 schema 编译器校验） |
 | `tests/text-bound.test.js` | 结果与 instructions 的截断边界：保留首尾、注明省略量、不劈开代理对、`0` 表示不限制 |
 | `tests/http-api.test.js` | 设置页宿主 API：`auth: 'required'` 路由、owner peer 校验、旧式 guard、方法校验、`{ ok, snapshot }` 封装与错误路径 |
-| `tests/client-bundle.test.js` | 浏览器半：`__ModuleLoader__` 注册契约、中英文字典键一致性、槽位注册、与宿主路由的路径交叉校验、写入策略/Skills 视图模型、完整渲染与旧快照兼容 |
+| `tests/scope.test.js` | 按会话页面范围：清洗与去重、持久化文档、目标 ID 提取、调用允许/拒绝决策、搜索/列表/目录结果过滤与 canonical value 重建 |
+| `tests/scope-api.test.js` | 页面范围宿主 API：`auth: 'required'`、方法校验、sessionId 校验、GET/POST 解析、`{ ok, snapshot }` 封装与错误路径 |
+| `tests/client-bundle.test.js` | 浏览器半：`__ModuleLoader__` 注册契约、中英文字典键一致性、槽位注册（设置页、工具行、输入框页面范围控件）、与宿主路由的路径交叉校验、写入策略/Skills 视图模型、完整渲染与旧快照兼容 |
 | `tests/mcp-session.test.js` | 结果归一化、并发拒绝识别、串行队列（顺序、并发上限、失败不影响后续）与授权错误分类 |
-| `tests/plugin-apply.test.js` | 真实 cordis 上下文中的装载、配置默认值与校验、命令面（含附件限制与 upload 错误路径）、多 skill 注册与释放 |
+| `tests/plugin-apply.test.js` | 真实 cordis 上下文中的装载、配置默认值与校验、命令面（含附件限制与 upload 错误路径）、多 skill 注册与释放、页面范围路由与持久化 |
 | `tests/plugin-real-services.test.js` | 装载真实的 `ToolRuntime`、宿主工具根注册表（0.3.0）/执行器（0.2.x）、`CommandRuntime`、`SystemPrompt`：命令注册、提示词段落组装、工具注册与完整执行管线（参数校验、输出契约、错误路径），并对 0.2.2 前后与 0.3.0 的 dispatch 契约都做了适配 |
 | `tests/flowus-live.test.js` | 真实端点的元数据发现、PKCE 授权 URL 与未授权连接的错误映射 |
 
@@ -410,7 +426,8 @@ git push origin v0.4.0
 - 设置页仅提供状态展示与授权、连接操作；不提供逐工具的交互式开关，工具可见性与写入策略通过 `disabledTools`、`maxTools`、`readOnly`、`writeApproval` 在配置层决定。
 - `writeApproval` 依赖宿主审批通道；headless/CI 等没有审批界面的组合会 fail closed（拒绝写入），请改用 `readOnly` 或关闭该开关。
 - `/flowus upload` 只接受 composer 附件（不读取任意本地路径，也不提供模型可直接调用的上传工具）；一次命令写一个目标页面，附件按顺序上传，暂不支持从 FlowUs 导出到工作区。
-- Web 端 FlowUs 工具卡片依赖宿主的 `tool.call.toolview` 槽位（0.3.0 起）；较老宿主会退回通用工具行。卡片中的原始输出最多显示前 6,000 字符，完整结果仍以工具返回给模型的内容为准。
+- Web 端 FlowUs 工具行依赖宿主的 `tool.call.toolview` 槽位（0.3.0 起）；较老宿主会退回通用工具行。0.5.0 起对话行不再显示原始输出、JSON、ID 或裸 URL，完整结果仍返回给模型。
+- 页面范围按页面/数据库/脑图 ID 精确匹配；块级工具只允许所选页面 ID 作为 `block_id`（页面根块），嵌套块 ID 会被拒绝，读取页面正文可用 `flowus_get_page_markdown`；无法确认目标的调用会被拒绝。范围只控制可见性，写入仍受 `readOnly` / `writeApproval` 约束。
 - 设置页使用 root 相对的 `/flowus/api`，在 Desktop `file://` 或带路径前缀的挂载下不可用（自 0.2.2 起如此）。
 - 随包 skill 依赖宿主的 `ctx.skills.register()`；没有该服务的宿主上插件照常工作，只是模型看不到这些操作手册。
 - 首次授权必须由用户在浏览器中确认，这是 OAuth 授权码流程的固有要求。
@@ -429,7 +446,9 @@ dsh-flowus/
 ├─ lib/
 │  ├─ index.js           # 插件入口：Config、apply、工具发布、/flowus 命令、提示词段落、设置页路由
 │  ├─ http-api.js        # 设置页宿主 JSON API（/flowus/api/*；0.3.0 auth:required + owner peer，0.2.x requestRejection）
-│  ├─ client.js          # 浏览器半：__ModuleLoader__ bundle，注册设置页
+│  ├─ scope-api.js       # 输入框页面范围宿主 API（/flowus/api/scope*）
+│  ├─ scope.js           # 按会话页面范围：清洗、目标提取、调用决策与结果过滤
+│  ├─ client.js          # 浏览器半：__ModuleLoader__ bundle，注册设置页、FlowUs 工具行与输入框页面范围控件
 │  ├─ login.js           # 两段式授权码流程编排
 │  ├─ oauth-provider.js  # SDK 的 OAuthClientProvider 实现与令牌摘要、过期判断
 │  ├─ callback-server.js # 一次性 loopback 回调监听

@@ -4,6 +4,52 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.5.0
+
+### Added
+
+- **Per-conversation FlowUs page scope.** A compact `FlowUs 页面` chip now
+  sits in the composer's input-left slot. It opens a searchable checklist of
+  the workspace pages returned by FlowUs; ticking a page saves the selection
+  for the current DSH session only (`<DSH_HOME>/flowus/scopes.json`). With no
+  pages selected the conversation keeps unrestricted access. With a selection,
+  the host enforces it at the tool boundary: direct calls must target a
+  selected page (or a selected block/database/mind-map id), search/list and
+  workspace-directory results are filtered before they reach the model, and
+  calls whose target cannot be determined are denied. Global metadata reads
+  (`flowus_help`, `flowus_get_space`, user lookups) stay available. The
+  composer chip shows the selected count, and the popover offers search,
+  clear and done actions.
+- **Scope routes for the composer.** `GET /flowus/api/scope` reads one
+  session's selection; `POST /flowus/api/scope/set` replaces it;
+  `POST /flowus/api/scope/clear` clears it. They use the same owner-only
+  WebServer trust fence as the settings routes.
+
+### Changed
+
+- **Quieter FlowUs tool-call rows.** The conversation row now follows the
+  host ToolRow rhythm: a 16px leading document glyph, a stable `FlowUs · action`
+  title, a muted summary and a small state label. Page results show the page
+  title and a rounded `在 FlowUs 中打开` pill; search/list results show the
+  count and up to five rounded title pills; workspace-directory results show
+  the entry count. Raw output, raw JSON, ids and raw URLs are no longer
+  rendered in the conversation. The model still receives the full tool result;
+  only the transcript presentation is quieter.
+- **Error and lifecycle states stay readable.** Preparing, running, failed and
+  stopped states keep their labels; errors show only the first short line in
+  the host error colour.
+- **Version 0.5.0.** The manifest, lockfile and MCP client identity move
+  together.
+
+### Compatibility
+
+- Both typecheck programs and the 324-test offline suite (321 passed, 0
+  failed, 3 live tests skipped) pass on DSH `0.3.0-rc.4` with Node 24.14.0.
+  The new page-scope paths are covered by offline tests; no live FlowUs write
+  was exercised for this release.
+- DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`,
+  `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4` remain declared.
+
 ## 0.4.0
 
 ### Added

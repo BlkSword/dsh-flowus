@@ -8,6 +8,7 @@
     "paths": {
       "react": ["./types/browser-shims/react.d.ts"],
       "react/jsx-runtime": ["./types/browser-shims/react-jsx-runtime.d.ts"],
+      "react-dom": ["./types/browser-shims/react-dom.d.ts"],
       "@deepseek-ai/dsh-client-ui-primitives": ["./types/browser-shims/dsh-client-ui-primitives.d.ts"]
     }
   },
