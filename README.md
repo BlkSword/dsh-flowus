@@ -47,7 +47,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 的 `minimumReleaseAge` 默认值为 1440 分钟：发布不足 24 小时的版本在解析 `@latest` 时会被跳过，解析结果回退至上一版本，且退出码仍为成功。安装最新发布时应指定确切版本号：
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.4.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.5.0
 ```
 
 ### 从 GitHub 安装
@@ -67,7 +67,7 @@ dsh plugin --profile web add github:BlkSword/dsh-flowus
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. 在 profile 目录中安装（使用相对路径）
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
 ```
 
 > Windows 说明：pnpm 会将 `link:D:/...`、`file:D:/...` 形式的绝对路径按相对路径解析，从而生成指向 `...\profiles\web\D:\...` 的无效链接。因此应先将 tarball 打包至 profile 目录，再使用上述相对 `file:` 说明符。
@@ -78,7 +78,7 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
 
 ## 兼容性
 
-本版本（0.4.0）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`，不支持其他版本。peer 依赖与兼容性记录仅声明这七个版本。
+本版本（0.5.0）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`，不支持其他版本。peer 依赖与兼容性记录仅声明这七个版本。
 
 | DSH 版本 | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -348,7 +348,7 @@ $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
 ```
 
 正式发布参见“发布”。
@@ -396,7 +396,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 
 ```powershell
 git push origin main
-git push origin v0.4.0
+git push origin v0.5.0
 ```
 
 `dsh plugin add` 是唯一受支持的安装路径：加载器从 profile 的 `node_modules` 解析该包，客户端半由包内 `exports["./client"]` 提供。

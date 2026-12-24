@@ -47,7 +47,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 applies `minimumReleaseAge`, which defaults to 1440 minutes: a version published less than 24 hours ago is skipped when `@latest` is resolved, the resolution falls back to the previous version, and the exit code still reports success. To install a recent release, name the exact version:
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.4.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.5.0
 ```
 
 ### From GitHub
@@ -67,7 +67,7 @@ This path has been verified end to end: pnpm resolves the git dependency, the bu
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. Install from the profile directory (relative specifier)
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
 ```
 
 > Windows note: pnpm interprets absolute `link:D:/...` and `file:D:/...` specifiers as relative paths and creates an invalid link pointing at `...\profiles\web\D:\...`. Pack the tarball into the profile directory first, then use the relative `file:` specifier shown above.
@@ -78,7 +78,7 @@ Restart `dsh web` and reload the browser page. The client entry graph (`window._
 
 ## Compatibility
 
-This release (0.4.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`, and no other versions. The peer dependencies and the compatibility record name exactly those seven releases.
+This release (0.5.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`, and no other versions. The peer dependencies and the compatibility record name exactly those seven releases.
 
 | DSH release | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -349,7 +349,7 @@ Distribution from a modified checkout:
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.4.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
 ```
 
 Formal publication is described under Releasing.
@@ -397,7 +397,7 @@ Pushing a `v*` tag publishes the GitHub release (see [.github/workflows/release.
 
 ```powershell
 git push origin main
-git push origin v0.4.0
+git push origin v0.5.0
 ```
 
 `dsh plugin add` is the only supported installation path: the loader resolves the package from the profile's `node_modules`, and the client half is served from the package's `exports["./client"]`.
