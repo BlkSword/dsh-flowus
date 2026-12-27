@@ -1,534 +1,178 @@
-# Changelog
+# 更新日志
 
-All notable changes to this plugin are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+本插件的重要变更记录于此。格式遵循
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，项目使用
+[语义化版本](https://semver.org/spec/v2.0.0.html)。
 
 ## 0.5.1
 
-### Changed
+### 变更
 
-- **Empty selection now means none selected.** The composer chip shows
-  `FlowUs 页面 · 都不选` and the popover footer shows `都不选` when no page is
-  ticked. The host no longer treats an empty selection as unrestricted: page
-  reads/writes are denied, search/list/directory results are filtered to an
-  empty collection, and only global metadata reads (`flowus_help`,
-  `flowus_get_space`, user lookups) remain available. Selecting pages or using
-  the new **全选** action grants access to those pages.
-- **Select all.** The picker footer now has a `全选` action that saves every
-  available page for the current session; it becomes `已全选` when every
-  available page is already selected. `清除范围` still clears the selection
-  back to `都不选`.
-- **The model is told the current scope.** The per-session system-prompt
-  section now lists the selected page titles and ids (or explicitly says
-  `都不选`), so the model knows which pages it may access without guessing from
-  a denial. The prompt updates when the selection changes.
+- **空选择现在表示“都不选”。** 未勾选任何页面时，输入框控件显示 `FlowUs 页面 · 都不选`，弹层底部显示 `都不选`。宿主不再把空选择当作不限制：页面读取/写入会被拒绝，搜索/列表/工作区目录结果会被过滤为空，只有全局元数据读取（`flowus_help`、`flowus_get_space`、用户查询）仍然可用。勾选页面或使用新增的 **全选** 操作后，才会放开对应页面的访问。
+- **全选。** 弹层底部新增 `全选` 操作，可把当前可用的全部页面保存到当前会话；当所有可用页面都已选中时显示 `已全选`。`清除范围` 仍会把选择清回 `都不选`。
+- **模型会知道当前范围。** 按会话的系统提示词段落现在会列出所选页面的标题和 ID（或明确写 `都不选`），因此模型无需从拒绝结果猜测自己可以访问哪些页面。选择变化后，提示词会随之更新。
 
-### Compatibility
+### 兼容性
 
-- Both typecheck programs and the 325-test offline suite (322 passed, 0
-  failed, 3 live tests skipped) pass on DSH `0.3.0-rc.4` with Node 24.14.0.
-- DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`,
-  `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4` remain declared.
+- 两个类型检查程序和 325 项离线测试（322 通过、0 失败、3 项 live 跳过）在 DSH `0.3.0-rc.4`、Node 24.14.0 上通过。
+- 仍声明支持 DSH `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3` 和 `0.3.0-rc.4`。
 
 ## 0.5.0
 
-### Added
+### 新增
 
-- **Per-conversation FlowUs page scope.** A compact `FlowUs 页面` chip now
-  sits in the composer's input-left slot. It opens a searchable checklist of
-  the workspace pages returned by FlowUs; ticking a page saves the selection
-  for the current DSH session only (`<DSH_HOME>/flowus/scopes.json`). With no
-  pages selected the conversation keeps unrestricted access. With a selection,
-  the host enforces it at the tool boundary: direct calls must target a
-  selected page (or a selected block/database/mind-map id), search/list and
-  workspace-directory results are filtered before they reach the model, and
-  calls whose target cannot be determined are denied. Global metadata reads
-  (`flowus_help`, `flowus_get_space`, user lookups) stay available. The
-  composer chip shows the selected count, and the popover offers search,
-  clear and done actions.
-- **Scope routes for the composer.** `GET /flowus/api/scope` reads one
-  session's selection; `POST /flowus/api/scope/set` replaces it;
-  `POST /flowus/api/scope/clear` clears it. They use the same owner-only
-  WebServer trust fence as the settings routes.
+- **按会话的 FlowUs 页面范围。** 输入框左侧槽位新增紧凑的 `FlowUs 页面` 控件。点击后打开 FlowUs 工作区页面清单，可搜索；勾选页面只保存到当前 DSH 会话（`<DSH_HOME>/flowus/scopes.json`）。当时未选择任何页面时保持不受限（注意：0.5.1 起改为都不选）。有选择时，宿主在工具边界强制执行：直接调用必须指向所选页面（或所选块/数据库/脑图 ID），搜索/列表和工作区目录结果在到达模型前过滤，无法确定目标的调用会被拒绝。全局元数据读取（`flowus_help`、`flowus_get_space`、用户查询）仍可用。控件显示已选数量，弹层提供搜索、清除和完成操作。
+- **输入框范围路由。** `GET /flowus/api/scope` 读取一个会话的选择；`POST /flowus/api/scope/set` 替换选择；`POST /flowus/api/scope/clear` 清除选择。它们与设置页路由使用相同的仅 owner 可访问的 WebServer 信任边界。
 
-### Changed
+### 变更
 
-- **Quieter FlowUs tool-call rows.** The conversation row now follows the
-  host ToolRow rhythm: a 16px leading document glyph, a stable `FlowUs · action`
-  title, a muted summary and a small state label. Page results show the page
-  title and a rounded `在 FlowUs 中打开` pill; search/list results show the
-  count and up to five rounded title pills; workspace-directory results show
-  the entry count. Raw output, raw JSON, ids and raw URLs are no longer
-  rendered in the conversation. The model still receives the full tool result;
-  only the transcript presentation is quieter.
-- **Error and lifecycle states stay readable.** Preparing, running, failed and
-  stopped states keep their labels; errors show only the first short line in
-  the host error colour.
-- **Version 0.5.0.** The manifest, lockfile and MCP client identity move
-  together.
+- **更安静的 FlowUs 工具调用行。** 对话行现在遵循宿主 ToolRow 节奏：16px 前置文档图标、稳定的 `FlowUs · 动作` 标题、弱化摘要和小状态标签。页面结果显示页面标题和圆角 `在 FlowUs 中打开` 胶囊；搜索/列表结果显示数量和最多 5 个圆角标题胶囊；工作区目录结果显示条目数。对话中不再渲染原始输出、原始 JSON、ID 或裸 URL。模型仍收到完整工具结果，只是对话展示更安静。
+- **错误和生命周期状态保持可读。** 准备中、执行中、失败和已中止状态保留标签；错误只显示首行短文本，使用宿主错误色。
+- **版本 0.5.0。** manifest、lockfile 和 MCP 客户端身份一起更新。
 
-### Compatibility
+### 兼容性
 
-- Both typecheck programs and the 324-test offline suite (321 passed, 0
-  failed, 3 live tests skipped) pass on DSH `0.3.0-rc.4` with Node 24.14.0.
-  The new page-scope paths are covered by offline tests; no live FlowUs write
-  was exercised for this release.
-- DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`,
-  `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4` remain declared.
+- 两个类型检查程序和 324 项离线测试（321 通过、0 失败、3 项 live 跳过）在 DSH `0.3.0-rc.4`、Node 24.14.0 上通过。新的页面范围路径仅由离线测试覆盖；本次发布未对真实 FlowUs 工作区执行写入。
+- 仍声明支持 DSH `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3` 和 `0.3.0-rc.4`。
 
 ## 0.4.0
 
-### Added
+### 新增
 
-- **MCP resources through the host's shared tools.** When the FlowUs server
-  advertises the `resources` capability, the plugin registers a provider
-  under its configured server name with `ctx.mcpResources.register()`, so
-  `list_mcp_resources`, `list_mcp_resource_templates` and `read_mcp_resource`
-  can read the server's resources. Resources, templates and listings share
-  the session's serial lane: an idempotent list reconnects once and retries
-  transient gateway rejections; a resource read reconnects once but is never
-  replayed after an ambiguous failure. Resource text is bounded to
-  `maxResultChars`. `publishResources: false` opts out; hosts without the
-  service (including 0.2.x) keep working and simply register nothing.
-- **`/flowus prompt [name] [jsonArgs]`.** Lists the FlowUs server's prompts,
-  or shows one prompt's text with optional flat JSON string arguments. The
-  command is user-invoked by design: server-provided prompt text is never
-  injected into the model automatically, and both the list and the result are
-  bounded by `maxResultChars`.
-- **FlowUs tool-call cards in the Web client.** The plugin registers a
-  `tool.call.toolview` entry for every `mcp__flowus__*` tool. Each call shows
-  an action label, a target and a loading / running / error / stopped state;
-  on results it shows a compact card built from bounded presentation meta:
-  page / database / block / mind-map kind with title and link, search and list
-  counts with at most five items, workspace-directory totals, or an error
-  summary. Raw output sits in a collapsible disclosure capped at 6,000
-  characters, and the card falls back to arguments and text when metadata is
-  absent or malformed. Each built tool definition now supplies
-  `output.presentationMeta`: `buildPresentationMeta()` projects the persisted
-  `tool/result.meta` from `structuredContent` or a JSON text projection only,
-  never from arguments or body text. Whitelisted facts are capped (title 120,
-  id 80, url 300), links must be http(s), and the serialized metadata stays
-  under 1,500 characters.
+- **通过宿主共享工具访问 MCP resources。** 当 FlowUs 服务器声明 `resources` 能力时，插件用 `ctx.mcpResources.register()` 在配置的服务器名下注册 provider，使 `list_mcp_resources`、`list_mcp_resource_templates` 和 `read_mcp_resource` 能读取服务器资源。资源、模板和列表共享会话的串行通道：幂等列表会重连一次并重试瞬时网关拒绝；资源读取会重连一次，但在模糊失败后绝不重放。资源文本受 `maxResultChars` 限制。`publishResources: false` 可关闭；没有该服务的宿主（包括 0.2.x）继续工作，只是不注册任何内容。
+- **`/flowus prompt [name] [jsonArgs]`。** 列出 FlowUs 服务器的 prompts，或显示某个 prompt 的文本，可选扁平 JSON 字符串参数。该命令按设计由用户主动调用：服务器提供的 prompt 文本绝不会自动注入模型；列表和结果都受 `maxResultChars` 限制。
+- **Web 客户端中的 FlowUs 工具调用卡片。** 插件为每个 `mcp__flowus__*` 工具注册 `tool.call.toolview` 条目。每次调用显示动作标签、目标和 loading/running/error/stopped 状态；有结果时显示由有界展示元数据构建的紧凑卡片：页面/数据库/块/脑图类型及标题和链接、搜索/列表数量及最多 5 项、工作区目录总数或错误摘要。原始输出放在可折叠区域中，最多 6,000 字符；元数据缺失或格式错误时卡片回退到参数和文本。每个构建出的工具定义现在提供 `output.presentationMeta`：`buildPresentationMeta()` 只从 `structuredContent` 或 JSON 文本投影生成持久化的 `tool/result.meta`，绝不读取参数或正文。白名单事实有上限（标题 120、ID 80、URL 300），链接必须是 http(s)，序列化元数据保持在 1,500 字符以内。
 
-### Changed
+### 变更
 
-- **Compatibility extended to DSH `0.3.0-rc.3`.** `engines.dsh`,
-  `dsh.compatibility`, the exact-version peer disjunction for
-  `@deepseek-ai/dsh-*` and the CI matrix now include `0.3.0-rc.3` and
-  `0.3.0-rc.4` (Node 24.22.3); `@deepseek-ai/dsh-mcp-resources` joins the
-  optional peers.
-  The earlier releases (`0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`,
-  `0.2.2-rc.5`, `0.3.0-rc.2`) remain declared and unchanged.
-- **Version 0.4.0.** `/flowus status`, the settings page and the MCP client
-  identity read the same manifest version.
+- **兼容性扩展到 DSH `0.3.0-rc.3`。** `engines.dsh`、`dsh.compatibility`、`@deepseek-ai/dsh-*` 的精确版本 peer 析取和 CI 矩阵现在包含 `0.3.0-rc.3` 和 `0.3.0-rc.4`（Node 24.22.3）；`@deepseek-ai/dsh-mcp-resources` 加入可选 peer。更早版本（`0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`）仍声明且不变。
+- **版本 0.4.0。** `/flowus status`、设置页和 MCP 客户端身份读取同一个 manifest 版本。
 
-### Compatibility
+### 兼容性
 
-- Both typecheck programs and the 310-test offline suite (307 passed, 0
-  failed, 3 live tests skipped) pass on `0.3.0-rc.4` (cordis 4.2.1,
-  schemastery 3.20.1, dsh-tools 0.3.0-rc.4) with Node 24.14.0; the same
-  suite passed on `0.3.0-rc.3` before rc.4 was declared. The resource and
-  prompt paths are covered by offline tests only; no live FlowUs workspace
-  was exercised for this release.
-- `0.2.1-alpha.3` and `0.2.1-alpha.4` remain unclaimed.
+- 两个类型检查程序和 310 项离线测试（307 通过、0 失败、3 项 live 跳过）在 `0.3.0-rc.4`（cordis 4.2.1、schemastery 3.20.1、dsh-tools 0.3.0-rc.4）、Node 24.14.0 上通过；同一套测试在声明 rc.4 之前也在 `0.3.0-rc.3` 上通过。资源和 prompt 路径仅由离线测试覆盖；本次发布未对真实 FlowUs 工作区进行验证。
+- `0.2.1-alpha.3` 和 `0.2.1-alpha.4` 仍未声明。
 
 ## 0.3.0
 
-### Added
+### 新增
 
-- **Write guardrails: `readOnly` and `writeApproval`.** FlowUs deletion is a
-  recoverable trash, while overwrite-style updates (`update_page`,
-  `update_block`, `edit_page_text`, `mutate_database`,
-  `update_database_view`) and `move_page` have no version history. Two
-  switches now put a runtime fence in front of model writes, where previously
-  only the prompt asked the model to confirm:
-  - `readOnly: true` keeps every write tool out of the published generation,
-    refuses `/flowus call` of a write tool, and refuses `/flowus upload`; the
-    pre-execute hook also denies any write that reaches the pipeline from an
-    older generation.
-  - `writeApproval: 'dangerous' | 'all'` intercepts model calls in
-    `tools/pre-execute` and returns the host's `ask` decision, which the
-    Web/Desktop approval UI resolves through `ctx.approval`. `dangerous`
-    matches `dangerousTools` (default: `*update*`, `*mutate*`, `*edit*`,
-    `*move*`, `*trash*`, `*restore*`; patterns match the public or raw name
-    with `*` and the same syntax as `disabledTools`); `all` covers every
-    non-read-only tool. Both switches default to off. Without an approval
-    channel, or under `approvalPolicy: never`, `ask` fails closed. Reads and
-    standalone non-Agent calls are never asked; `/flowus call` is a
-    human-typed command and is exempt by design.
-- **`/flowus upload <page_id>`.** FlowUs's `flowus_create_file_upload` returns
-  a one-shot transaction (`method`, `upload_url`, `headers`, `oss_name`,
-  `size`) that the MCP client must complete by uploading the bytes and then
-  calling `flowus_append_hosted_file` with the same `oss_name`/`size`.
-  Attach files in the composer and run the command: the host reads the
-  `ImageBlock`/`FileBlock` attachments through `ctx.attachments`, runs the
-  whole transaction sequentially, validates the transaction and refuses a
-  `size` that disagrees with the bytes, and prints only file name, size and
-  block ID. The upload URL and headers stay in the host closure — never logged,
-  never in the model context, redacted from error text. Multiple attachments
-  continue past a failed block and report both sides; `uploadMaxBytes`
-  (20 MiB default) and `uploadTimeoutMs` (per-attachment, 120 s default)
-  bound the work. Only the `upload` verb accepts composer attachments.
-- **Three bundled workflow skills.** Next to the root `SKILL.md`, the package
-  now ships `flowus-weekly-report`, `flowus-meeting-notes` and
-  `flowus-trash-restore` under `skills/`. They register together with the
-  routing manual (`source: bundled`, opaque resource base), remain
-  model-invocable, and are user-invocable in 0.3.0's skill catalogue. A project
-  skill of the same name still outranks any of them; one failed registration
-  only logs and never blocks the rest. `publishSkill: false` disables all four.
-- **Policy and skill state on both surfaces.** The status snapshot,
-  `/flowus status` and the settings page now report the effective
-  `readOnly` / `writeApproval` policy and the registered skill count and
-  names. The system prompt also states the active policy and tells the model
-  not to silently retry a denied write.
+- **写操作护栏：`readOnly` 和 `writeApproval`。** FlowUs 删除是可恢复的回收站，而覆盖式更新（`update_page`、`update_block`、`edit_page_text`、`mutate_database`、`update_database_view`）和 `move_page` 没有版本历史。两个开关现在在模型写入前加运行时围栏，之前只有提示词要求模型确认：
+  - `readOnly: true` 把所有写工具排除在发布代之外，拒绝 `/flowus call` 调用写工具，并拒绝 `/flowus upload`；pre-execute 钩子还会拒绝从旧代进入管线的任何写入。
+  - `writeApproval: 'dangerous' | 'all'` 在 `tools/pre-execute` 拦截模型调用并返回宿主的 `ask` 决策，由 Web/Desktop 审批 UI 通过 `ctx.approval` 处理。`dangerous` 匹配 `dangerousTools`（默认：`*update*`、`*mutate*`、`*edit*`、`*move*`、`*trash*`、`*restore*`；模式匹配公开名或原始名，支持 `*`，语法同 `disabledTools`）；`all` 覆盖所有非只读工具。两个开关默认关闭。没有审批通道或在 `approvalPolicy: never` 下，`ask` 失败关闭。读取和独立的非 Agent 调用从不询问；`/flowus call` 是人工输入命令，按设计豁免。
+- **`/flowus upload <page_id>`。** FlowUs 的 `flowus_create_file_upload` 返回一次性事务（`method`、`upload_url`、`headers`、`oss_name`、`size`），MCP 客户端必须上传字节，然后用相同的 `oss_name`/`size` 调用 `flowus_append_hosted_file`。在输入框附加文件并运行命令：宿主通过 `ctx.attachments` 读取 `ImageBlock`/`FileBlock` 附件，顺序执行整个事务，校验事务并拒绝与字节数不一致的 `size`，只打印文件名、大小和块 ID。上传 URL 和 headers 留在宿主闭包中——绝不记录日志、绝不进入模型上下文，错误文本中会脱敏。多个附件在某个块失败后继续处理并报告两侧；`uploadMaxBytes`（默认 20 MiB）和 `uploadTimeoutMs`（每个附件，默认 120 秒）限制工作量。只有 `upload` 动词接受输入框附件。
+- **三个随包工作流 skills。** 除根 `SKILL.md` 外，包现在在 `skills/` 下附带 `flowus-weekly-report`、`flowus-meeting-notes` 和 `flowus-trash-restore`。它们与路由手册一起注册（`source: bundled`，不透明资源基），仍可被模型调用，也可在 0.3.0 的 skill 目录中被用户调用。同名项目 skill 仍优先于它们；单个注册失败只记录日志，绝不阻塞其余。`publishSkill: false` 禁用全部四个。
+- **两个界面都显示策略和 skill 状态。** 状态快照、`/flowus status` 和设置页现在报告生效的 `readOnly` / `writeApproval` 策略以及已注册 skill 的数量和名称。系统提示词也说明当前策略，并告诉模型不要静默重试被拒绝的写入。
 
-### Changed
+### 变更
 
-- **Compatibility widened to DSH `0.3.0-rc.2`.** `engines.dsh`,
-  `dsh.compatibility`, the exact-version peer disjunction for
-  `@deepseek-ai/dsh-*`, the paired ranges for `cordis` (`~4.2.0`) and
-  `schemastery` (`~3.20.0`), and the CI matrix now include the 0.3.0 line.
-  The CI entry for 0.3.0 pins Node `24.22.3`, the declared engine floor
-  (`^24.22.3 || >=26.13.1`); the older releases keep their Node 22 runner.
-  `dsh.compatibility.dshReleases` is informational in 0.3.0 — `engines.dsh`
-  alone gates installation — but both stay in sync and
-  `tests/version.test.js` holds them together.
-- **Tool definitions declare `host: 'independent'`.** FlowUs tools are cloud
-  calls, not operations on the machine running the Harness, so they now work
-  under SSH/remote execution-host profiles instead of failing with
-  `HOST_UNSUPPORTED`. Older releases ignore the field.
-- **`package-lock.json` refreshed** for the 0.3.0 metadata, so a plain
-  `npm install` no longer resolves the 0.3.0 peer closure into the checkout.
-- **The link script prunes stale runtime links.** Switching the checkout
-  between 0.2.x and 0.3.x no longer leaves 0.3.0-only packages (for example
-  `dsh-tool-registry-native`) resolvable next to a 0.2.x runtime. Only links
-  created by the script are removed; a real directory still stops the run.
-- **`disabledTools` examples use the real tool names.** The server's delete
-  tools are `flowus_trash_*` / `flowus_restore_*`; there is no
-  `flowus_delete*`. The README, comments and root `SKILL.md` were corrected,
-  and `SKILL.md` gained a trash/restore section.
-- **The settings page also appears on the Plugins page.** 0.3.0 surfaces a
-  `settings.section` entry on the registering bundle's Plugins-page row; the
-  page never calls `close()`, so this needs no client change.
+- **兼容性扩展到 DSH `0.3.0-rc.2`。** `engines.dsh`、`dsh.compatibility`、`@deepseek-ai/dsh-*` 的精确版本 peer 析取、`cordis`（`~4.2.0`）和 `schemastery`（`~3.20.0`）的配对范围以及 CI 矩阵现在包含 0.3.0 线。0.3.0 的 CI 条目固定 Node `24.22.3`，即声明的引擎下限（`^24.22.3 || >=26.13.1`）；更早版本保留 Node 22 runner。`dsh.compatibility.dshReleases` 在 0.3.0 中是信息性的——只有 `engines.dsh` 控制安装——但两者保持同步，`tests/version.test.js` 将它们绑定在一起。
+- **工具定义声明 `host: 'independent'`。** FlowUs 工具是云端调用，不是运行 Harness 的机器上的操作，因此现在可在 SSH/远程执行宿主 profile 下工作，而不是以 `HOST_UNSUPPORTED` 失败。更早版本忽略该字段。
+- **刷新 `package-lock.json`** 以匹配 0.3.0 元数据，因此普通 `npm install` 不再把 0.3.0 peer 闭包解析进 checkout。
+- **链接脚本清理过期运行时链接。** 在 0.2.x 和 0.3.x 之间切换 checkout 时，不再留下仅 0.3.0 的包（例如 `dsh-tool-registry-native`）在 0.2.x 运行时旁可解析。只删除脚本创建的链接；真实目录仍会中止运行。
+- **`disabledTools` 示例使用真实工具名。** 服务器的删除工具是 `flowus_trash_*` / `flowus_restore_*`；不存在 `flowus_delete*`。README、注释和根 `SKILL.md` 已更正，`SKILL.md` 增加了回收站/恢复章节。
+- **设置页也出现在 Plugins 页面。** 0.3.0 在注册 bundle 的 Plugins 页面行上显示 `settings.section` 条目；页面从不调用 `close()`，因此无需客户端改动。
 
-### Fixed
+### 修复
 
-- **The settings API works on 0.3.0 again.** 0.3.0 removed
-  `ctx.connection.requestRejection()`; the old guard threw and
-  `/flowus/api/status` answered 400. Routes now register with
-  `auth: 'required'`, the host performs the Host/Origin and login fence before
-  the handler, and the handler requires the admitted peer to be the local owner
-  (`peer.principal.kind === 'owner'`). 0.2.x keeps the legacy
-  `requestRejection` path. Live checks on 0.3.0: 200 same-origin, 401 without a
-  session, 403 cross-origin.
-- **Tool synchronization survives a missing tool registry.** 0.3.0's
-  `ctx.tools.get()` rejects with `TOOL_REGISTRY_UNAVAILABLE` while no root is
-  selected (0.2.x threw `TOOL_EXECUTOR_UNAVAILABLE`), so a root that loads
-  after the plugin — or an unloaded PTC root — aborted the whole sync at the
-  squatter check. That error is now treated as "no squatter to report";
-  `ctx.tools.register()` still rejects a real duplicate.
-- **The integration suite boots on 0.3.0.** `SystemPrompt` now injects
-  `sessionProjections` and `ToolsService` injects `systemPrompt`, so the old
-  boot chain never activated; the suite provides a minimal
-  `sessionProjections` stand-in (the plugin only consumes the section
-  registry). It selects the native root registry
-  (`@deepseek-ai/dsh-tool-registry-native`, `setRoot`) or the 0.2.x executor
-  by the installed `dsh-tools` version, and reads model-facing definitions
-  from `ctx.tools.getAll()` where `schemas()` no longer exists.
+- **设置 API 在 0.3.0 上恢复工作。** 0.3.0 移除了 `ctx.connection.requestRejection()`；旧 guard 抛错，`/flowus/api/status` 返回 400。路由现在以 `auth: 'required'` 注册，宿主在 handler 前执行 Host/Origin 和登录围栏，handler 要求准入 peer 是本地 owner（`peer.principal.kind === 'owner'`）。0.2.x 保留旧 `requestRejection` 路径。0.3.0 实测：同源 200、无会话 401、跨源 403。
+- **工具同步在缺少工具注册表时仍能继续。** 0.3.0 的 `ctx.tools.get()` 在没有选择 root 时以 `TOOL_REGISTRY_UNAVAILABLE` 拒绝（0.2.x 抛 `TOOL_EXECUTOR_UNAVAILABLE`），因此晚于插件加载的 root——或未加载的 PTC root——会在占用检查处中止整个同步。该错误现在视为“没有可报告的占用者”；`ctx.tools.register()` 仍会拒绝真正的重复。
+- **集成测试套件在 0.3.0 上启动。** `SystemPrompt` 现在注入 `sessionProjections`，`ToolsService` 注入 `systemPrompt`，因此旧启动链从未激活；套件提供最小 `sessionProjections` 替身（插件只使用 section 注册表）。它按已安装的 `dsh-tools` 版本选择原生 root 注册表（`@deepseek-ai/dsh-tool-registry-native`、`setRoot`）或 0.2.x executor，并在 `schemas()` 已不存在的地方从 `ctx.tools.getAll()` 读取模型可见定义。
 
-### Security
+### 安全
 
-- **Settings routes are owner-only on 0.3.0.** Beyond the route's
-  `auth: 'required'`, a non-owner admitted peer (for example a share viewer)
-  is rejected with 403 before any state is read or any login starts.
-- **Upload transaction secrets stay in the host.** `upload_url` and
-  `headers` are never logged or returned; thrown errors sanitize URLs and
-  header values and cap length; a mismatched transaction `size` aborts before
-  `append_hosted_file`.
-- **Write approval fails closed.** An `ask` with no answerer or under
-  `approvalPolicy: never` denies rather than letting the write through.
-- **Read-only is enforced twice.** Write tools are not published, and a
-  pre-execute `deny` still blocks a write from a generation published before
-  the mode changed or from `/flowus call`.
+- **0.3.0 上设置路由仅 owner 可访问。** 除了路由的 `auth: 'required'`，非 owner 的准入 peer（例如分享查看者）会在读取任何状态或启动任何登录前被 403 拒绝。
+- **上传事务密钥留在宿主。** `upload_url` 和 `headers` 绝不记录日志或返回；抛出的错误会清洗 URL 和 header 值并限制长度；事务 `size` 不匹配会在 `append_hosted_file` 前中止。
+- **写审批失败关闭。** 没有应答者或在 `approvalPolicy: never` 下的 `ask` 会拒绝，而不是让写入通过。
+- **只读被强制执行两次。** 写工具不发布，pre-execute `deny` 仍会阻止来自模式变更前发布的代或来自 `/flowus call` 的写入。
 
-### Compatibility
+### 兼容性
 
-- Added: DSH `0.3.0-rc.2` (`cordis ~4.2.0`, `schemastery ~3.20.0`,
-  `dsh-tools 0.3.0-rc.2`), verified end to end:
-  - both typecheck programs pass and the offline suite reports 254 tests, 251
-    passed, 0 failed, 3 live tests skipped;
-  - the same typecheck and offline suite pass on all five declared releases
-    (`0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`,
-    `0.3.0-rc.2`);
-  - a packed tarball installs on 0.3.0-rc.2 without a compatibility exemption
-    (version 0.3.0), `dsh web` boots, the client bundle is listed and served,
-    and headless Chrome drives Settings → FlowUs in Chinese and English, the
-    Plugins-page entry, and the `/flowus/api/status` 200/401/403 behavior with
-    zero console or boot-audit errors.
-- Unchanged: DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`,
-  `0.2.2-rc.5`; the CI matrix still runs all five.
-- `0.2.1-alpha.3`／`alpha.4` remain unclaimed.
-- The client half works unchanged on 0.3.0 (React 19, dynamic
-  `ui-primitives`, real module loader and slot registry verified); the 0.2.2
-  client half uses the same bundle and was not separately exercised in a real
-  browser. Root-relative `/flowus/api` remains unsuitable for Desktop
-  `file://` or a path-prefixed mount (unchanged since 0.2.2).
+- 新增：DSH `0.3.0-rc.2`（`cordis ~4.2.0`、`schemastery ~3.20.0`、`dsh-tools 0.3.0-rc.2`），端到端验证：
+  - 两个类型检查程序通过，离线套件报告 254 项测试、251 通过、0 失败、3 项 live 跳过；
+  - 同一类型检查和离线套件在全部五个声明版本（`0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`）上通过；
+  - 打包 tarball 在 0.3.0-rc.2 上安装无需兼容性豁免（版本 0.3.0），`dsh web` 启动，客户端 bundle 被列出并提供，无头 Chrome 驱动中文和英文的 Settings → FlowUs、Plugins 页面条目以及 `/flowus/api/status` 的 200/401/403 行为，控制台和启动审计零错误。
+- 不变：DSH `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`；CI 矩阵仍运行全部五个。
+- `0.2.1-alpha.3`／`alpha.4` 仍未声明。
+- 客户端半层在 0.3.0 上无需改动即可工作（React 19、动态 `ui-primitives`、真实模块加载器和 slot 注册表已验证）；0.2.2 客户端半层使用同一 bundle，未在真实浏览器中单独验证。根相对 `/flowus/api` 仍不适合 Desktop `file://` 或带路径前缀的挂载（自 0.2.2 起未变）。
 
 ## 0.2.0
 
-### Added
+### 新增
 
-- **`disabledTools` keeps a tool out of the model's schema block.** Patterns
-  match the model-facing name or the server's raw name and accept `*`, so
-  `flowus_delete*` hides a family without collapsing the rest of the catalogue
-  into a truncated `maxTools` slice. Filtering happens before the `maxTools`
-  cut, and every hidden tool is named in the log so a surprising absence is
-  explainable.
-- **The shipped `SKILL.md` is registered with the host.** The operating manual
-  for the `flowus_*` tools used to be repository documentation that the
-  installed package did not contain: an agent followed it only if a human copied
-  it into `<DSH_HOME>/skills`. When the host exposes `ctx.skills.register()`,
-  the plugin now registers the same document as a runtime skill
-  (`source: bundled`), and `publishSkill: false` turns that off. A project
-  skill with the same name still outranks it. Registration is best-effort: a
-  missing service, an older registry or a rejected duplicate only logs.
-- **A settings-page fact for the loopback callback URI and for the shipped
-  skill.** Both are troubleshooting surfaces: the first says which port this
-  installation actually registers with, the second says whether the model can
-  see the manual.
+- **`disabledTools` 让工具不出现在模型的 schema 块中。** 模式匹配模型可见名或服务器原始名，支持 `*`，因此 `flowus_delete*` 可以隐藏一族工具，而不会把其余目录压缩成截断的 `maxTools` 切片。过滤发生在 `maxTools` 截断之前，每个隐藏工具都会在日志中列出，便于解释意外缺失。
+- **随包 `SKILL.md` 注册到宿主。** `flowus_*` 工具的操作手册以前是仓库文档，安装包不包含：只有人工复制到 `<DSH_HOME>/skills`，agent 才会遵循。当宿主暴露 `ctx.skills.register()` 时，插件现在把同一文档注册为运行时 skill（`source: bundled`），`publishSkill: false` 可关闭。同名项目 skill 仍优先。注册是尽力而为：缺少服务、旧注册表或重复被拒绝只记录日志。
+- **设置页新增 loopback 回调 URI 和随包 skill 的事实。** 两者都是排障界面：前者说明本次安装实际注册的端口，后者说明模型是否能看到手册。
 
-### Changed
+### 变更
 
-- **The version has one source again.** It was restated in three places —
-  `package.json`, the plugin's `VERSION` export and the MCP `CLIENT_INFO` — so a
-  release could report one number in `/flowus status`, another to the FlowUs
-  server and a third on npm. `lib/version.js` reads the manifest and
-  `tests/version.test.js` holds every consumer to it, including the release
-  matrix in `dsh.compatibility` against `engines.dsh`.
-- **Both large files are typechecked.** `lib/index.js` is in the main program
-  now that `lib/services.d.ts` pulls in the host service augmentations, and the
-  missing `z.infer` helper is replaced by the validated-config description.
-  `lib/client.js` gets its own program (`tsconfig.client.json`) against the
-  shims in `types/browser-shims`, because the shell supplies `react` and the
-  primitives from a frozen module table that this repository never installs.
-- **A busy callback port is reported, not hidden.** Falling back to an ephemeral
-  port changes the redirect URI, which changes the client registration, which
-  hits a rate-limited endpoint. `/flowus login`, the log and the settings page
-  now say the port fell back and that a fresh registration was needed.
+- **版本再次只有一个来源。** 它曾在三处重复——`package.json`、插件的 `VERSION` 导出和 MCP `CLIENT_INFO`——因此一次发布可能在 `/flowus status` 报一个数字、向 FlowUs 服务器报另一个、npm 上又是第三个。`lib/version.js` 读取 manifest，`tests/version.test.js` 让每个消费者与它一致，包括 `dsh.compatibility` 中的发布矩阵与 `engines.dsh` 对齐。
+- **两个大文件都进行类型检查。** `lib/index.js` 现在在主程序中，因为 `lib/services.d.ts` 引入了宿主服务增强，缺失的 `z.infer` 辅助由已验证配置描述替代。`lib/client.js` 有独立程序（`tsconfig.client.json`），针对 `types/browser-shims` 中的 shim，因为 shell 从冻结模块表提供 `react` 和 primitives，本仓库从不安装它们。
+- **回调端口被占用会被报告，而不是隐藏。** 回退到临时端口会改变 redirect URI，进而改变客户端注册，而注册端点有速率限制。`/flowus login`、日志和设置页现在会说明端口已回退，并需要重新注册。
 
-### Fixed
+### 修复
 
-- **The integration suite runs again on the current runtime.** From
-  `0.2.2` on, `tools.execute()` and `systemPrompt.assemble()` resolve a tool
-  executor and refuse to run without one, and `execute()` takes a batch instead
-  of a single call. The suite now loads
-  `@deepseek-ai/dsh-tool-executor-native` when the host ships it and drives
-  whichever dispatch contract the release exposes, so it is green on both sides
-  of the change instead of failing on the new one.
+- **集成测试套件在当前运行时恢复运行。** 从 `0.2.2` 起，`tools.execute()` 和 `systemPrompt.assemble()` 会解析工具执行器，没有执行器就拒绝运行，且 `execute()` 接受批量而不是单次调用。套件现在在宿主提供时加载 `@deepseek-ai/dsh-tool-executor-native`，并驱动该版本暴露的 dispatch 契约，因此在变更两侧都通过，而不是在新侧失败。
 
-### Compatibility
+### 兼容性
 
-- Added: DSH `0.2.2-rc.5` (`cordis ~4.1.0`, `schemastery ~3.19.0`), verified
-  end to end on that runtime: both typecheck programs pass, 206 offline tests
-  with 203 passing and 3 live tests skipped.
-- Unchanged: DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`; the CI matrix
-  still runs all four.
-- `0.2.1-alpha.3`／`alpha.4` remain unclaimed: the host half was verified on
-  alpha.3, the client half was not.
-- The client half on `0.2.2-rc.5` is supported on the evidence that the shell's
-  frozen module table still exports
-  `@deepseek-ai/dsh-client-ui-primitives`, even though the package is no longer
-  installed as a runtime dependency. No real settings-page load was performed on
-  that release yet.
+- 新增：DSH `0.2.2-rc.5`（`cordis ~4.1.0`、`schemastery ~3.19.0`），在该运行时端到端验证：两个类型检查程序通过，206 项离线测试、203 通过、3 项 live 跳过。
+- 不变：DSH `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`；CI 矩阵仍运行全部四个。
+- `0.2.1-alpha.3`／`alpha.4` 仍未声明：宿主半层在 alpha.3 上验证，客户端半层未验证。
+- 0.2.2-rc.5 的客户端半层受支持，依据是 shell 的冻结模块表仍导出 `@deepseek-ai/dsh-client-ui-primitives`，尽管该包不再作为运行时依赖安装。该版本尚未执行真实设置页加载。
 
 ## 0.1.1
 
-### Security
+修复了一个高危依赖漏洞，补齐了会话自愈、回调加固、瞬时故障重试与一批使用体验改进。本次升级**不需要重新授权**。
 
-- **Raised the MCP client floor to `^2.2.0`** (`@modelcontextprotocol/client`,
-  previously pinned to `2.0.0`). [GHSA-6qxp-vccf-f47h](https://github.com/advisories/GHSA-6qxp-vccf-f47h)
-  / CVE-2026-104850 (high, CVSS 7.5) covers `>=2.0.0 <2.2.0`: the OAuth client
-  did not tie saved credentials to the authorization server they belong to, so a
-  malicious or compromised MCP server could name its own authorization server
-  and receive the stored `refresh_token` and `client_secret` with no user
-  interaction. The client now records the authorization server as `issuer` on
-  saved credentials and refuses to present them elsewhere (SEP-2352). No source
-  change was needed for the upgrade: the offline suite and the live smoke tests
-  pass unchanged against `2.3.1`.
-- **The provider refuses cross-issuer credentials itself.** `tokens()` and
-  `clientInformation()` now return nothing when the requested authorization
-  server disagrees with the `issuer` recorded on the stored credential, so the
-  binding holds even for a caller that drives the provider with an SDK version
-  predating the fix. The user is asked to sign in again instead of leaking a
-  refresh token to a different authorization server.
-- **A loopback callback request can no longer cancel a login.** The listener now
-  validates the login attempt's `state` *before* it looks at `error` (constant
-  time, exactly one value), accepts `GET` only, ignores a callback it cannot
-  prove is its own instead of settling on it, and echoes server-supplied error
-  text into the browser page escaped and truncated. Binding is restricted to a
-  loopback host (RFC 8252 §7.3), and `callbackHost` is validated as such.
-- **Stored credentials are bound to the resource they were issued for.** The
-  resource URL recorded at authorization is compared with the configured
-  `serverUrl` before any connection is opened; a mismatch refuses and asks for
-  re-authorization rather than presenting the FlowUs bearer token to whatever
-  endpoint the configuration now names. `sameResourceUrl` tolerates a path
-  ancestor and a trailing slash, and never confuses a look-alike host or a
-  sibling path.
-- **The server does not get to size the system prompt.** Its instructions are
-  bounded by `maxInstructionChars` (default 32,000, the same ceiling the stock
-  MCP bridge applies at 32 KiB), truncating with a stated omission and a warning
-  instead of letting a hostile or broken server exhaust the context window; the
-  section that carries them now labels them as server-provided data.
-- **The state file uses the harness's own write primitives when present.**
-  `@deepseek-ai/dsh-atomic-write` (an optional peer) supplies a random-suffix
-  sibling opened with exclusive create, a rename commit and a cross-process
-  writer lock, so two DSH processes sharing one `DSH_HOME` can no longer
-  resurrect a state the other just replaced — a rotated refresh token lost that
-  way signs the user out. A host without the primitives keeps an equivalent local
-  implementation, and logout prunes the temporary and quarantined siblings a
-  failure may have left behind.
+### 安全
 
-### Added
+- **依赖升级到修复版本。** `@modelcontextprotocol/client` 由 `2.0.0` 提升到 `^2.2.0`，覆盖 [GHSA-6qxp-vccf-f47h](https://github.com/advisories/GHSA-6qxp-vccf-f47h) / CVE-2026-104850（高危，CVSS 7.5）：旧版 OAuth 客户端不把凭据绑定到授权服务器，恶意或失陷的 MCP 服务器可以指定自己的授权服务器，并在无用户交互的情况下拿到已保存的 `refresh_token` 与 `client_secret`。
+- **插件自己也拒绝跨授权服务器出示凭据。** 当请求的授权服务器与凭据记录的 `issuer` 不一致时，`tokens()` / `clientInformation()` 不再返回凭据，用户被要求重新登录而不是泄露刷新令牌。
+- **回调不再能被本机任意进程取消。** 先校验本次登录的 `state`（常量时间、唯一值）再处理 `error`，只接受 `GET`，无法证明归属的回调只作答、不结束登录；监听地址强制 loopback（RFC 8252 §7.3）；帮助页回显的服务器文本经转义并截断。
+- **凭据绑定资源 URL。** 配置的 `serverUrl` 指向另一资源时，插件拒绝出示令牌并要求重新授权，而不是把 FlowUs 令牌发给第三方端点。
+- **服务器 instructions 不再能撑爆提示词。** 新增 `maxInstructionChars`（默认 32000，与内置 MCP 桥的 32 KiB 口径一致），超出部分截断并在日志中提示；该段落在系统提示里明确标注为服务器提供的数据。
+- **状态文件改用宿主的原子写与跨进程文件锁**（`@deepseek-ai/dsh-atomic-write`，可选 peer）：随机后缀 + `wx` 独占创建 + rename，并以文件锁串行化跨进程读-改-写；缺失该依赖时回退到等价的本地实现，登出会清理残留的临时/损坏文件。
 
-- **A bound on what one result forwards.** `maxResultChars` (default 32,000)
-  keeps the head and the tail of an oversized result and states exactly how much
-  was dropped, so a reader can tell truncation from a short answer and ask for a
-  narrower query; the structured-content projection is bounded the same way, and
-  an oversized inline payload (a base64 image or blob) is replaced by its size in
-  the stored raw blocks. `0` disables the bound.
-- **Readable call cards.** Every published tool now supplies `presentCall`: the
-  card kind separates searches and reads from the calls that change the
-  workspace, and the title names the subject of the call instead of dumping its
-  arguments.
-- **`deferToolLoading` (off by default).** Publishes the tools with the
-  harness's deferred-loading flag, which the DeepSeek route forwards as
-  `defer_loading`; a route without tool-update support strips the flag and sends
-  the full list, so enabling it can never be worse than the current behaviour.
-  The measured catalogue payload it covers: 41 tools, 20,393 characters, about
-  8,424 estimated tokens per request.
-- **A development baseline that runs in CI.** `npm run typecheck` checks the
-  shipped JSDoc through `tsc` (`jsconfig.json` plus `typescript` and
-  `@types/node` as devDependencies), `npm run check` is now what
-  `prepublishOnly` runs, a committed `package-lock.json` makes `npm audit`
-  possible at all — the missing lockfile is why the vulnerable
-  `@modelcontextprotocol/client` pin went unnoticed — and
-  `.github/workflows/ci.yml` runs the typecheck and the suite against every
-  declared DSH release.
-- **`scripts/link-runtime-packages.mjs` links each `@deepseek-ai/*` package
-  individually**, replacing the whole-scope junction the README used to
-  prescribe. Measured difference under an accidental `npm install`: the
-  individual links are deleted while the packages they point at survive, whereas
-  the whole-scope junction lets npm walk through it and delete the packages
-  inside the runtime.
-- **Offline coverage of the authorization exchange.** `lib/login.js` gains a
-  documented `authImpl` seam (defaulting to the SDK's `auth`) and
-  `tests/login.test.js` covers both legs, cancellation, timeout, the
-  already-authorized short circuit and stale-redirect invalidation without a
-  network. `lib/login.js` goes from 36.5% to 96.5% of lines and
-  `lib/mcp-session.js` from 43.9% to 93.7%; the suite as a whole reaches 94.1%
-  over 164 tests.
+### 新增
 
-### Fixed
+- **瞬时故障退避重试。** `mcp.flowus.cn` 前的 nginx 会给出秒级 503 窗口。网关拒绝现在以指数退避 + 抖动重放（最多 3 次，500ms 起、8s 封顶）；可能已被处理的模糊失败只对只读工具重放，写操作不会因插件自身重试而重复执行；同步失败后还会自动补试（5s / 15s / 60s）。
+- **错误脱敏。** SDK 会把响应正文整段塞进错误信息，现在对外（状态快照、设置页、`/flowus status`、模型看到的工具错误）只给出一句短文本，网关 HTML 原文只进日志；快照新增 `lastErrorKind`，界面会标明「暂时性，插件会自动重试」。
+- **结果上界。** `maxResultChars`（默认 32000）保留首尾并注明省略了多少字符；结构化内容同样受限；超大内联负载（base64 图片/blob）以大小占位。
+- **调用卡片。** 每个工具提供 `presentCall`：`kind` 区分搜索/读取/写入，标题给出本次调用的对象。
+- **`deferToolLoading`（默认关闭）。** 以 `defer_loading` 声明工具，支持该能力的路由可将其移出常驻 schema 块（41 个工具、约 8,424 tokens/请求的上限）。
+- **开发基线。** `npm run typecheck`（JSDoc 类型校验）、提交锁文件使 `npm audit` 可用、GitHub Actions 覆盖三个受支持 DSH 版本、逐包链接脚本（避免 npm 误删运行时安装）。
 
-- **A lost MCP session heals itself.** The FlowUs server forgets a session it no
-  longer holds and answers `-32001 Session not found`; the plugin now
-  reconnects once, re-registers the tool list and replays the call (or the
-  discovery request) in flight, instead of failing every tool until a human ran
-  `/flowus reload`. Verified against the live server by poisoning a real session
-  id: the call was replayed after a reconnect and returned real data.
-- **`tools/list_changed` now re-registers the published generation.** The
-  notification previously updated a cached list nothing read, while the README
-  claimed a re-sync; the session now hands the refreshed list to the plugin,
-  which replaces the generation through the same path as `/flowus reload`.
-- **The read-only tool label renders as a filled capsule.** It used the
-  primitives' `quiet` tone, which sets no background, so next to the write tag it
-  read as bare text; the neutral capsule is used instead, and the render test now
-  asserts the tone rather than only the label text.
+### 修复
 
-### Changed
+- **会话自愈。** 服务器遗忘会话（`-32001`）时自动重连一次、重新注册工具列表并重放当前调用，无需人工 `/flowus reload`。
+- **`tools/list_changed` 真正重新注册**工具代次（此前只更新了一个没人读的缓存）。
+- **设置页只读标签的底色**：此前使用了无填充的 `quiet` 色调，看起来像纯文本；改为 `neutral` 胶囊。
+- **设置页体验**：工具目录可搜索、只读/写入标签、凭据路径与授权地址一键复制、相对时间、服务端版本、切回标签页立即刷新、等待与错误均有 `aria-live` 播报。
+- **测试覆盖**：`login.js` 36.5% → 96.5%、`mcp-session.js` 43.9% → 93.7%，套件共 180 项。
 
-- **Settings page.** The authorized-but-disconnected state explains the missing
-  session instead of reusing the credential copy; the tool catalogue is
-  searchable by name or description and labels each tool read-only or write; the
-  credential path and the authorization URL have copy buttons; the last sync and
-  a pending login show a relative time; the server version is displayed; a
-  hidden tab stops polling and regaining focus refreshes immediately; the
-  pending banner and the error line are announced through `aria-live`/`alert`.
-  The host snapshot's tool entries now carry `readOnly`.
+### 兼容性
 
-### Fixed
-
-- **Transient gateway failures are retried instead of recorded forever.** The
-  endpoint answers short 503 windows from the nginx in front of it (measured:
-  every MCP endpoint 503, healthy again eight seconds later). A gateway rejection
-  is now replayed with bounded exponential backoff and jitter (three retries,
-  500 ms base, 8 s cap), an ambiguous failure (500/429/reset) is replayed only
-  for a read-only tool so a write is never applied twice, and a transient sync
-  failure now re-syncs on its own after 5 s, 15 s and 60 s the way the harness's
-  own MCP bridge reconnects. Verified live by having the first two attempts
-  return the real 503 page: the third reached the server and returned real data.
-- **Failures are described in one short, markup-free sentence.** The SDK puts the
-  whole response body in the error message, so a gateway page used to reach the
-  status snapshot, the settings page, `/flowus status` and the model as hundreds
-  of characters of HTML. Everything the plugin surfaces now goes through a
-  description that names a known status, strips markup, collapses whitespace and
-  caps the length; the snapshot also carries `lastErrorKind`, so the settings
-  page and `/flowus status` say the failure is temporary and being retried.
-
-### Compatibility
-
-- Unchanged: DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`; the same peer
-  ranges as `0.1.0`, plus the new optional `@deepseek-ai/dsh-atomic-write` peer.
-- **`0.2.1-alpha.3` is verified for the host half but not claimed.** On a
-  complete alpha.3 runtime (609 packages, peer closure resolved) all 180 offline
-  tests pass exactly as on `0.2.0-rc.2`, and the alpha.3 pairings
-  (`cordis@4.0.5-alpha.2`, `schemastery@3.18.5-alpha.2`,
-  `dsh-tools@0.2.1-alpha.3`) already fall inside the declared ranges. The client
-  half is unverified: the alpha line no longer ships
-  `@deepseek-ai/dsh-client-ui-primitives` as a runtime dependency package, while
-  the settings-page bundle `require`s that module id from the shell's table
-  (the id still appears in the alpha.3 shell bundle, so the outcome is open).
-  Claiming the release needs one real settings-page load on alpha.3.
+- 支持 DSH `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`；peer 依赖与 `0.1.0` 相同，另新增可选 peer `@deepseek-ai/dsh-atomic-write`。
+- `0.2.1-alpha.3` 的**宿主半层**已在一份完整运行时上实测通过（180 项用例零失败，配对 `cordis@4.0.5-alpha.2`、`schemastery@3.18.5-alpha.2`、`dsh-tools@0.2.1-alpha.3` 均落在声明范围内）；客户端半层尚待验证，因此暂不声明支持该版本。
 
 ## 0.1.0
 
-First public release.
+首个公开版本。
 
-### Added
+### 功能
 
-- **Browser OAuth against the official FlowUs MCP server**
-  (`https://mcp.flowus.cn/message`): RFC 9728 resource discovery, RFC 8414
-  authorization-server metadata, RFC 7591 dynamic client registration and PKCE
-  S256, with a one-shot loopback callback (`127.0.0.1:42813/callback`) and a
-  `state` check on the redirect. No static token is ever requested or stored.
-- **FlowUs tools as native agent tools**, named `mcp__flowus__<rawName>` exactly
-  like the stock MCP bridge, with the server's JSON Schema lowered onto the
-  harness parameter DSL and the canonical output contract enforced.
-- **`/flowus` command**: `status`, `login`, `logout`, `tools`,
-  `call <tool> [json]`, `reload`, `help`.
-- **Settings → FlowUs page**: load/authorization/connection state, the
-  credential-file path, scope, expiry and refresh-token facts, the published
-  tools, and buttons for sign-in, cancel, reconnect, sign-out and refresh. The
-  page is a build-free `window.__ModuleLoader__` bundle; it reads the host
-  through `/flowus/api/*`, guarded by the composition's connection trust fence.
-- **System-prompt section** carrying the server's instructions and the tool
-  catalog, plus an explicit "not connected yet, run /flowus login" hint.
-- **Private OAuth state file** at `<DSH_HOME>/flowus/oauth.json` with atomic,
-  serialized writes; logout drops tokens while keeping the dynamic
-  registration, which the rate-limited registration endpoint rewards.
+- 面向 FlowUs 官方 MCP 服务器（`https://mcp.flowus.cn/message`）的 OAuth 2.1 浏览器授权：RFC 9728 元数据发现、RFC 8414 授权服务器元数据、RFC 7591 动态客户端注册与 PKCE S256，回调为 `127.0.0.1` 上的 loopback 监听，全程不使用静态令牌。
+- 将服务器公布的工具注册为 DSH 原生工具，命名与内置 MCP 桥一致：`mcp__flowus__<工具名>`。
+- `/flowus` 命令：`status`、`login`、`logout`、`tools`、`call <工具> [JSON]`、`reload`、`help`。
+- 设置面板“FlowUs”页面：展示授权与连接状态，并提供登录、取消、重连、登出与刷新操作。
+- 系统提示词段落：并入服务器 instructions 与当前工具目录，未授权时给出明确指引。
 
-### Fixed during pre-release verification against a live workspace
+### 修复
 
-- **Tool calls are serialized per MCP session.** FlowUs answers a second
-  in-flight call on one session with JSON-RPC `-32002` ("MCP session has too
-  many concurrent tool calls"), so a parallel batch of read-only calls lost
-  one. Calls now queue on one lane and a concurrency rejection additionally
-  retries with bounded backoff (verified: 5 concurrent calls, 5/5 ok).
+- 工具调用按 MCP 会话串行化。FlowUs 服务端限制同一会话同时仅允许一个工具调用（并发调用返回 JSON-RPC `-32002`），现以串行队列执行并对并发拒绝进行有限次退避重试。验证结果：5 个并发调用全部成功。
 
-### Compatibility
+### 兼容性
 
-- Supported DSH releases: `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`.
-- Peer ranges match those runtimes: `@deepseek-ai/dsh-*` share one exact-version
-  disjunction, while `@deepseek-ai/cordis` and `@deepseek-ai/schemastery` carry
-  `~4.0.4 || ~4.0.5-alpha.1` and `~3.18.4 || ~3.18.5-alpha.1`.
+- 支持的 DSH 版本：`0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`。三个运行时均经实测：离线套件与联网冒烟测试零失败，具名导出集合一致。
+
