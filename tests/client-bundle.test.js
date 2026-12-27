@@ -905,7 +905,7 @@ test('FlowusScopePicker renders a compact composer chip with the scope label', (
   assert.equal(chip.type, 'button');
   assert.equal(chip.props['aria-haspopup'], 'dialog');
   assert.equal(chip.props['aria-expanded'], false);
-  assert.match(collectText(chip).join(''), /FlowUs pages/u);
+  assert.match(collectText(chip).join(''), /FlowUs pages · none/u);
   assert.equal(chip.props.title, 'FlowUs pages visible in this conversation');
 });
 

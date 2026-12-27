@@ -4,6 +4,33 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.5.1
+
+### Changed
+
+- **Empty selection now means none selected.** The composer chip shows
+  `FlowUs 页面 · 都不选` and the popover footer shows `都不选` when no page is
+  ticked. The host no longer treats an empty selection as unrestricted: page
+  reads/writes are denied, search/list/directory results are filtered to an
+  empty collection, and only global metadata reads (`flowus_help`,
+  `flowus_get_space`, user lookups) remain available. Selecting pages or using
+  the new **全选** action grants access to those pages.
+- **Select all.** The picker footer now has a `全选` action that saves every
+  available page for the current session; it becomes `已全选` when every
+  available page is already selected. `清除范围` still clears the selection
+  back to `都不选`.
+- **The model is told the current scope.** The per-session system-prompt
+  section now lists the selected page titles and ids (or explicitly says
+  `都不选`), so the model knows which pages it may access without guessing from
+  a denial. The prompt updates when the selection changes.
+
+### Compatibility
+
+- Both typecheck programs and the 325-test offline suite (322 passed, 0
+  failed, 3 live tests skipped) pass on DSH `0.3.0-rc.4` with Node 24.14.0.
+- DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`,
+  `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4` remain declared.
+
 ## 0.5.0
 
 ### Added

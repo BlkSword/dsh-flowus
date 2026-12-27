@@ -13,7 +13,7 @@ DeepSeek Harness（DSH）的 FlowUs 集成插件。该插件在宿主进程内�
 - **附件上传通道。** 在输入框附带文件后运行 `/flowus upload <page_id>`，上传事务（申请地址 → 上传字节 → 追加文件块）全部在宿主内完成，上传 URL 与 headers 不进入模型上下文、命令输出或日志。
 - **设置面板页面。** 设置面板中的独立 FlowUs 页面：授权与连接状态、写入策略、随包 Skills、服务器版本、工具目录（可按名称或描述搜索，并标注只读/写入），以及授权、重连、登出、刷新操作；凭据路径与授权地址可一键复制，登录等待期间自动轮询，切回标签页时立即刷新。
 - **对话内工具调用行。** 0.5.0 起 FlowUs 工具调用采用与宿主 ToolRow 一致的紧凑行：前置文档图标、稳定的 `FlowUs · 动作` 标题、弱化摘要与状态标签；页面结果给一个圆角「在 FlowUs 中打开」胶囊，搜索/列表结果给最多 5 个圆角标题胶囊，工作区目录给条目数。对话里不再显示原始输出、JSON、ID 或裸 URL，完整结果仍返回给模型。
-- **按会话的 FlowUs 页面范围。** 输入框工具行左侧的 `FlowUs 页面` 圆角控件打开可搜索的页面清单，按当前对话勾选 Agent 可见的页面；不选则不受限。宿主在工具边界强制执行：直接调用必须命中已选页面，搜索/列表/目录结果按所选页面过滤，无法确认目标的调用会被拒绝；选择保存在 `<DSH_HOME>/flowus/scopes.json`，不影响其他对话。
+- **按会话的 FlowUs 页面范围。** 输入框工具行左侧的 `FlowUs 页面` 圆角控件打开可搜索的页面清单，按当前对话勾选 Agent 可见的页面；默认 `都不选`（任何页面都不可见），可勾选或点「全选」。宿主在工具边界强制执行：直接调用必须命中已选页面，搜索/列表/目录结果按所选页面过滤，无法确认目标的调用会被拒绝；选择保存在 `<DSH_HOME>/flowus/scopes.json`，不影响其他对话。宿主还会把当前会话所选页面（或 `都不选`）写入系统提示词，模型知道当前范围。
 - **系统提示词段落。** 将服务器 instructions、当前工具目录与生效的写入策略并入系统提示词；未授权时给出明确的操作指引。
 - **随包发布的 FlowUs Skills。** 根目录的 `SKILL.md`（操作总则）与 `skills/` 下的三个工作流（周报、会议纪要、回收站与恢复）随包发布；宿主提供 `ctx.skills` 时注册为运行时 skill（`source: bundled`），在 0.3.0 中同时可被模型调用和用户在技能菜单中直接调用。项目内同名 skill 优先级更高，可覆盖它们。
 
@@ -47,7 +47,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 的 `minimumReleaseAge` 默认值为 1440 分钟：发布不足 24 小时的版本在解析 `@latest` 时会被跳过，解析结果回退至上一版本，且退出码仍为成功。安装最新发布时应指定确切版本号：
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.5.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.5.1
 ```
 
 ### 从 GitHub 安装
@@ -67,7 +67,7 @@ dsh plugin --profile web add github:BlkSword/dsh-flowus
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. 在 profile 目录中安装（使用相对路径）
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.1.tgz"
 ```
 
 > Windows 说明：pnpm 会将 `link:D:/...`、`file:D:/...` 形式的绝对路径按相对路径解析，从而生成指向 `...\profiles\web\D:\...` 的无效链接。因此应先将 tarball 打包至 profile 目录，再使用上述相对 `file:` 说明符。
@@ -78,7 +78,7 @@ dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
 
 ## 兼容性
 
-本版本（0.5.0）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`，不支持其他版本。peer 依赖与兼容性记录仅声明这七个版本。
+本版本（0.5.1）支持的 DSH 版本为 `0.2.0-rc.2`、`0.2.1-alpha.1`、`0.2.1-alpha.2`、`0.2.2-rc.5`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`，不支持其他版本。peer 依赖与兼容性记录仅声明这七个版本。
 
 | DSH 版本 | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -160,9 +160,10 @@ peer 依赖声明方式：`@deepseek-ai/dsh-*` 采用精确版本析取 `0.2.0-r
 输入框工具行左侧的 `FlowUs 页面` 圆角控件用于按会话限定 Agent 可见的 FlowUs 页面：
 
 1. 点击控件，宿主读取当前 FlowUs 工作区目录（`flowus_list_workspace_directory`），弹出可搜索的页面清单。
-2. 勾选页面即保存到当前会话；控件显示 `FlowUs 页面 · N`。不勾选任何页面表示不限制。
-3. 范围启用后，宿主在 `tools/pre-execute` 拒绝目标不在所选页面的 FlowUs 调用，在 `tools/post-execute` 过滤搜索/列表/工作区目录结果；模型与展示元数据都看不到范围外页面。
-4. 选择按会话保存在 `<DSH_HOME>/flowus/scopes.json`，不会影响其他对话。清除范围后恢复默认行为。
+2. 勾选页面即保存到当前会话；控件显示 `FlowUs 页面 · N`。不勾选任何页面时显示 `FlowUs 页面 · 都不选`，表示任何页面都不可见；底部「全选」可一次选中当前可用页面。
+3. 范围始终生效（包括 `都不选`）：宿主在 `tools/pre-execute` 拒绝目标不在所选页面的 FlowUs 调用，在 `tools/post-execute` 过滤搜索/列表/工作区目录结果；`都不选` 时页面调用被拒绝、列表结果为空，全局元数据读取仍可用。模型与展示元数据都看不到范围外页面。
+4. 选择按会话保存在 `<DSH_HOME>/flowus/scopes.json`，不会影响其他对话。清除范围后回到 `都不选`。
+5. 宿主把当前会话所选页面的标题/ID（或 `都不选`）写入系统提示词，模型知道当前范围；选择变化后提示词随之更新。
 
 当前限制：范围按页面/数据库/脑图 ID 精确匹配；块级工具只允许所选页面 ID 作为 `block_id`（页面根块），嵌套块 ID 会被拒绝，读取页面正文可用 `flowus_get_page_markdown`；无法确认目标的调用会被拒绝。范围只控制可见性，写入仍受 `readOnly` / `writeApproval` 约束。
 
@@ -296,7 +297,7 @@ FlowUs 的 `flowus_create_file_upload` 返回一次性上传事务（`method`、
 - **凭据绑定。** 存储的凭据记录其所属资源 URL；当配置的 `serverUrl` 指向另一资源时，插件拒绝出示令牌并提示重新授权，而不会把 FlowUs 令牌发给第三方端点。
 - **工具可见性。** `disabledTools` 与 `readOnly` 在发布前按模式过滤一整代工具，公开名与服务器原始名都参与匹配，`*` 为通配；过滤发生在 `maxTools` 截断之前，被隐藏的工具在日志中逐个列出。这让「只读工作区」不再需要靠 `maxTools` 切断工具表。
 - **写操作护栏。** `readOnly` 在发布层隐藏写工具，并在 `tools/pre-execute` 对漏网写入返回 `deny`；`writeApproval` 对模型发起的命中写入返回 `ask`，由宿主审批服务处理。两个开关默认关闭；设置页与 `/flowus status` 显示当前生效策略。
-- **按会话页面范围。** 输入框 `conversation.input.left` 的 `FlowUs 页面` 控件通过 `/flowus/api/scope*` 读写当前会话选择，持久化到 `<DSH_HOME>/flowus/scopes.json`。`tools/pre-execute` 在范围启用时要求 FlowUs 调用的目标 ID 属于所选页面（含嵌套 body 的 `parent_id` 等），无法确认目标则拒绝；`tools/post-execute` 对搜索、列表、工作区目录结果按所选页面过滤并重建 `text`/`blocks`/`structuredContent`，使模型与展示元数据都看不到范围外页面。全局元数据读取（help/get_space/用户查询）保持可用；未选择任何页面时不加限制。
+- **按会话页面范围。** 输入框 `conversation.input.left` 的 `FlowUs 页面` 控件通过 `/flowus/api/scope*` 读写当前会话选择，持久化到 `<DSH_HOME>/flowus/scopes.json`。`tools/pre-execute` 在范围启用时要求 FlowUs 调用的目标 ID 属于所选页面（含嵌套 body 的 `parent_id` 等），无法确认目标则拒绝；`tools/post-execute` 对搜索、列表、工作区目录结果按所选页面过滤并重建 `text`/`blocks`/`structuredContent`，使模型与展示元数据都看不到范围外页面。全局元数据读取（help/get_space/用户查询）保持可用；未选择任何页面时按 `都不选` 处理：页面调用被拒绝、列表结果为空。系统提示词按会话列出所选页面或 `都不选`，模型知道当前范围。
 - **附件上传。** `/flowus upload <page_id>` 在宿主内完成 `create_file_upload` → 字节上传 → `append_hosted_file` 的整笔事务；上传地址与 headers 不离开宿主闭包，错误文本做脱敏，字节数与事务 `size` 不一致时拒绝追加。附件读取走 `ctx.attachments`，不读取任意本地路径。
 - **随包 Skills。** 宿主提供 `ctx.skills` 时，插件把根 `SKILL.md` 与 `skills/` 下的三个工作流注册为运行时 skill（`source: bundled`、`resourceBase` 为不透明描述）；单个注册失败、宿主没有 skill 服务或注册表拒绝重复名，都只记日志，绝不影响其余 skill 与工具加载。
 - **设置页实现与鉴权。** 宿主侧通过 `ctx.webServer.register` 注册 `/flowus/api/*`；0.3.0 上路由声明 `auth: 'required'` 并由 handler 校验准入 peer 为本地 owner，0.2.x 上沿用 `connection.requestRejection`。客户端侧为 `window.__ModuleLoader__` 形式的 classic script（`lib/client.js`，无需构建步骤），注册至 `settings.section` 槽位；两侧通过 `fetch` 与 JSON 快照通信，未引入自定义 RPC 协议。
@@ -310,7 +311,7 @@ npm ci --ignore-scripts --legacy-peer-deps                    # 按锁文件安�
 npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.3.0-rc.2
 npm run link-runtime                                          # 逐包软链到上面这份运行时
 
-npm run check                                                 # 两个类型检查程序 + 离线套件：324 项用例，321 项通过，3 项联网用例跳过
+npm run check                                                 # 两个类型检查程序 + 离线套件：325 项用例，322 项通过，3 项联网用例跳过
 npm audit                                                     # 有锁文件后才能审计依赖
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：3 项
 ```
@@ -348,7 +349,7 @@ $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # 联网冒烟：
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.1.tgz"
 ```
 
 正式发布参见“发布”。
@@ -396,7 +397,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 
 ```powershell
 git push origin main
-git push origin v0.5.0
+git push origin v0.5.1
 ```
 
 `dsh plugin add` 是唯一受支持的安装路径：加载器从 profile 的 `node_modules` 解析该包，客户端半由包内 `exports["./client"]` 提供。

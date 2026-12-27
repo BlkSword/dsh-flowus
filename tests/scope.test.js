@@ -14,6 +14,7 @@ import {
   getScopePages,
   normalizeScopeDocument,
   sanitizeScopePages,
+  scopePromptText,
   setScopePages,
 } from '../lib/scope.js';
 
@@ -82,7 +83,11 @@ test('decideScopeCall allows only selected targets and global/filter reads', () 
   const allowed = new Set([PAGE_A]);
   assert.deepEqual(decideScopeCall('flowus_get_page', { page_id: PAGE_A }, allowed), { kind: 'allow' });
   assert.equal(decideScopeCall('flowus_get_page', { page_id: PAGE_B }, allowed).kind, 'deny');
-  assert.equal(decideScopeCall('flowus_get_page', { page_id: PAGE_B }, new Set()).kind, 'allow', 'no selection means unrestricted');
+  assert.equal(decideScopeCall('flowus_get_page', { page_id: PAGE_B }, new Set()).kind, 'deny', 'no selection means none selected');
+  assert.match(decideScopeCall('flowus_get_page', { page_id: PAGE_B }, new Set()).reason, /都不选/u);
+  assert.deepEqual(decideScopeCall('flowus_search_text', { query: 'x' }, new Set()), { kind: 'allow' });
+  assert.deepEqual(decideScopeCall('flowus_get_space', {}, new Set()), { kind: 'allow' });
+  assert.equal(decideScopeCall('flowus_create_page', { body: { title: 'x' } }, new Set()).kind, 'deny');
   assert.deepEqual(decideScopeCall('flowus_search_text', { query: 'x' }, allowed), { kind: 'allow' });
   assert.deepEqual(decideScopeCall('flowus_get_space', {}, allowed), { kind: 'allow' });
   assert.deepEqual(decideScopeCall('flowus_help', {}, allowed), { kind: 'allow' });
@@ -96,6 +101,18 @@ test('decideScopeCall allows only selected targets and global/filter reads', () 
   assert.match(decideScopeCall('flowus_get_page', { page_id: PAGE_B }, allowed).reason, /页面范围/u);
 });
 
+test('scopePromptText tells the model the exact selected pages or that none are selected', () => {
+  const none = scopePromptText([], true);
+  assert.match(none, /都不选/u);
+  assert.match(none, /拒绝访问任何 FlowUs 页面/u);
+  const selected = scopePromptText([{ id: '11111111-1111-4111-8111-111111111111', title: 'Weekly report' }, { id: '22222222-2222-4222-8222-222222222222', title: 'Notes' }], true);
+  assert.match(selected, /只允许访问以下 2 个所选页面/u);
+  assert.match(selected, /Weekly report \[11111111-1111-4111-8111-111111111111\]/u);
+  assert.match(selected, /Notes \[22222222-2222-4222-8222-222222222222\]/u);
+  const unknown = scopePromptText([], false);
+  assert.match(unknown, /默认都不选/u);
+  assert.doesNotMatch(unknown, /当前会话没有选择/u);
+});
 test('filterFlowUsPayload filters list, search and workspace-directory results', () => {
   const allowed = new Set([PAGE_A]);
   const list = filterFlowUsPayload('flowus_search_text', { object: 'list', results: [{ id: PAGE_A, title: 'A' }, { id: PAGE_B, title: 'B' }], has_more: true }, allowed);
@@ -117,6 +134,9 @@ test('filterFlowUsPayload filters list, search and workspace-directory results',
   assert.deepEqual(directory.payload.shared, []);
   assert.deepEqual(directory.payload.private.results, [{ id: PAGE_A }]);
   assert.equal(filterFlowUsPayload('flowus_search_text', { object: 'page', id: PAGE_A }, allowed).ok, false);
+  const none = filterFlowUsPayload('flowus_search_text', { object: 'list', results: [{ id: PAGE_A }, { id: PAGE_B }] }, new Set());
+  assert.equal(none.ok, true);
+  assert.deepEqual(none.payload.results, []);
 });
 
 test('filterFlowUsValue rebuilds text, blocks and structuredContent from the filtered payload', () => {

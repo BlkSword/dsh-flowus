@@ -13,7 +13,7 @@ A FlowUs integration plugin for DeepSeek Harness (DSH). The plugin performs OAut
 - **Attachment upload channel.** Attach files in the composer and run `/flowus upload <page_id>`; the whole transaction (request upload URL → upload bytes → append the file block) runs in the host, so the upload URL and headers never reach the model, the command output or the logs.
 - **Settings page.** A dedicated FlowUs page in the settings panel: authorization and connection state, the effective write policy, the bundled skills, the server version, the tool catalogue (searchable by name or description, each entry labelled read-only or write), and the authorization, reconnection, sign-out and refresh actions. The credential path and the authorization URL can be copied with one click, the page polls while a browser login is pending, and it refreshes immediately when the tab regains focus.
 - **Quiet in-conversation tool rows.** Since 0.5.0 each FlowUs tool call follows the host ToolRow rhythm: a leading document glyph, a stable `FlowUs · action` title, a muted summary and a state label. Page results show a rounded “Open in FlowUs” pill; search/list results show up to five rounded title pills; workspace-directory results show the entry count. Raw output, JSON, ids and bare URLs are no longer rendered in the conversation; the model still receives the full result.
-- **Per-conversation FlowUs page scope.** A rounded `FlowUs pages` chip at the left of the composer tool row opens a searchable page checklist and lets the user choose which FlowUs pages the agent may see in this conversation; with none selected access stays unrestricted. The host enforces the selection at the tool boundary: direct calls must target a selected page, search/list/directory results are filtered to the selection, and calls whose target cannot be determined are denied. The selection is stored per session in `<DSH_HOME>/flowus/scopes.json` and does not affect other conversations.
+- **Per-conversation FlowUs page scope.** A rounded `FlowUs pages` chip at the left of the composer tool row opens a searchable page checklist and lets the user choose which FlowUs pages the agent may see in this conversation; the default is `none selected` (no page is visible), and the user can tick pages or use **Select all**. The host enforces the selection at the tool boundary: direct calls must target a selected page, search/list/directory results are filtered to the selection, and calls whose target cannot be determined are denied. The selection is stored per session in `<DSH_HOME>/flowus/scopes.json` and does not affect other conversations. The host also writes the current session's selected pages (or `none selected`) into the system prompt, so the model knows the current scope.
 - **System-prompt section.** The server instructions, the current tool catalogue and the effective write policy are contributed to the system prompt, with explicit guidance when the workspace is not yet authorized.
 - **The shipped FlowUs skills.** The root `SKILL.md` (the operating manual) and three workflows under `skills/` (weekly report, meeting notes, trash and restore) ship inside the package; when the host exposes `ctx.skills`, the plugin registers them as runtime skills (`source: bundled`), so installing the plugin is enough for the model to see the rules and for users to invoke the workflows from the skill catalogue in 0.3.0. A project skill with the same name outranks any of them.
 
@@ -47,7 +47,7 @@ dsh plugin --profile web add @blksword/dsh-flowus@latest
 pnpm 11 applies `minimumReleaseAge`, which defaults to 1440 minutes: a version published less than 24 hours ago is skipped when `@latest` is resolved, the resolution falls back to the previous version, and the exit code still reports success. To install a recent release, name the exact version:
 
 ```powershell
-dsh plugin --profile web add @blksword/dsh-flowus@0.5.0
+dsh plugin --profile web add @blksword/dsh-flowus@0.5.1
 ```
 
 ### From GitHub
@@ -67,7 +67,7 @@ This path has been verified end to end: pnpm resolves the git dependency, the bu
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
 
 # 2. Install from the profile directory (relative specifier)
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.1.tgz"
 ```
 
 > Windows note: pnpm interprets absolute `link:D:/...` and `file:D:/...` specifiers as relative paths and creates an invalid link pointing at `...\profiles\web\D:\...`. Pack the tarball into the profile directory first, then use the relative `file:` specifier shown above.
@@ -78,7 +78,7 @@ Restart `dsh web` and reload the browser page. The client entry graph (`window._
 
 ## Compatibility
 
-This release (0.5.0) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`, and no other versions. The peer dependencies and the compatibility record name exactly those seven releases.
+This release (0.5.1) supports DSH `0.2.0-rc.2`, `0.2.1-alpha.1`, `0.2.1-alpha.2`, `0.2.2-rc.5`, `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`, and no other versions. The peer dependencies and the compatibility record name exactly those seven releases.
 
 | DSH release | `@deepseek-ai/cordis` | `@deepseek-ai/schemastery` |
 | --- | --- | --- |
@@ -160,9 +160,10 @@ Authorization uses a start-then-poll pattern: `POST /flowus/api/login` returns i
 The rounded `FlowUs pages` chip at the left of the composer tool row limits which FlowUs pages the agent may see in one conversation:
 
 1. Clicking the chip asks the host to read the current FlowUs workspace directory (`flowus_list_workspace_directory`) and opens a searchable page checklist.
-2. Ticking a page saves it for the current session; the chip shows `FlowUs pages · N`. With no pages ticked access stays unrestricted.
-3. With a selection active, the host denies FlowUs calls whose target is outside the selected pages in `tools/pre-execute`, and filters search/list/workspace-directory results in `tools/post-execute`; neither the model nor the presentation metadata sees pages outside the scope.
-4. The selection is stored per session in `<DSH_HOME>/flowus/scopes.json` and does not affect other conversations. Clearing the scope restores the default behaviour.
+2. Ticking a page saves it for the current session; the chip shows `FlowUs pages · N`. With no pages ticked the chip shows `FlowUs pages · none`, meaning no page is visible; the footer's **Select all** action selects every available page at once.
+3. The scope is always enforced (including `none selected`): the host denies FlowUs calls whose target is outside the selected pages in `tools/pre-execute`, and filters search/list/workspace-directory results in `tools/post-execute`; with `none selected` page calls are denied and list results are empty, while global metadata reads remain available. Neither the model nor the presentation metadata sees pages outside the scope.
+4. The selection is stored per session in `<DSH_HOME>/flowus/scopes.json` and does not affect other conversations. Clearing the scope returns to `none selected`.
+5. The host writes the current session's selected page titles/ids (or `none selected`) into the system prompt, so the model knows the current scope; the prompt updates when the selection changes.
 
 Current limits: the scope matches page/database/mind-map ids exactly; block-level tools accept only a selected page id as `block_id` (the page root block) and reject nested block ids — use `flowus_get_page_markdown` to read page content; calls whose target cannot be determined are denied. The scope controls visibility only; writes remain governed by `readOnly` / `writeApproval`.
 
@@ -297,7 +298,7 @@ Configuration is supplied by a profile patch layer (`$DSH_HOME/profiles/web/cord
 - **Credential binding.** Stored credentials record the resource URL they were issued for. When the configured `serverUrl` points at another resource, the plugin refuses to present the token and asks for re-authorization instead of handing the FlowUs token to a third-party endpoint.
 - **Tool visibility.** `disabledTools` and `readOnly` filter one whole generation before it is published; both the public and the raw name take part in matching, `*` is a wildcard, and the filter runs before the `maxTools` cut. Every hidden tool is named in the log, so a read-only workspace no longer needs `maxTools` to cut the catalogue off.
 - **Write guardrails.** `readOnly` hides write tools at publication and returns `deny` from `tools/pre-execute` for any write that still reaches the pipeline; `writeApproval` returns `ask` for model-originated matches and lets the host approval service resolve it. Both default to off; the settings page and `/flowus status` show the effective policy.
-- **Per-conversation page scope.** The `FlowUs pages` control in the composer's `conversation.input.left` slot reads and writes the current session's selection through `/flowus/api/scope*`, persisted in `<DSH_HOME>/flowus/scopes.json`. With a scope active, `tools/pre-execute` requires every FlowUs call target id to belong to the selected pages (including nested `parent_id` fields in a body) and denies calls whose target cannot be determined; `tools/post-execute` filters search, list and workspace-directory results to the selection and rebuilds `text`/`blocks`/`structuredContent`, so neither the model nor the presentation metadata sees pages outside the scope. Global metadata reads (help/get_space/user lookups) stay available; with no pages selected no restriction is applied.
+- **Per-conversation page scope.** The `FlowUs pages` control in the composer's `conversation.input.left` slot reads and writes the current session's selection through `/flowus/api/scope*`, persisted in `<DSH_HOME>/flowus/scopes.json`. With a scope active, `tools/pre-execute` requires every FlowUs call target id to belong to the selected pages (including nested `parent_id` fields in a body) and denies calls whose target cannot be determined; `tools/post-execute` filters search, list and workspace-directory results to the selection and rebuilds `text`/`blocks`/`structuredContent`, so neither the model nor the presentation metadata sees pages outside the scope. Global metadata reads (help/get_space/user lookups) stay available; with no pages selected the scope means `none selected`: page calls are denied and list results are empty. The per-session system prompt lists the selected pages or `none selected`, so the model knows the current scope.
 - **Attachment upload.** `/flowus upload <page_id>` runs the whole `create_file_upload` → byte upload → `append_hosted_file` transaction inside the host; the upload URL and headers never leave the host closure, errors are redacted, and a transaction `size` that disagrees with the bytes stops the append. Attachments are read through `ctx.attachments`; no arbitrary local path is read.
 - **The shipped skills.** When the host exposes `ctx.skills`, the plugin registers the root `SKILL.md` and the three workflows under `skills/` as runtime skills (`source: bundled`, an opaque resource base). A single failed registration, a missing service or a rejected duplicate only logs; none of them can stop the remaining skills or the FlowUs tools from loading.
 - **Settings page and authentication.** The host half registers `/flowus/api/*` through `ctx.webServer.register`; on 0.3.0 the routes declare `auth: 'required'` and the handler requires the admitted peer to be the local owner, while 0.2.x keeps `connection.requestRejection`. The client half is a `window.__ModuleLoader__` classic script (`lib/client.js`, with no build step) registered into the `settings.section` slot. The two halves communicate through `fetch` and JSON snapshots; no custom RPC protocol is introduced.
@@ -311,7 +312,7 @@ npm ci --ignore-scripts --legacy-peer-deps                    # install from the
 npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps @deepseek-ai/dsh@0.3.0-rc.2
 npm run link-runtime                                          # link each package to that runtime
 
-npm run check                                                 # both typecheck programs + offline suite: 324 tests, 321 passed, 3 live tests skipped
+npm run check                                                 # both typecheck programs + offline suite: 325 tests, 322 passed, 3 live tests skipped
 npm audit                                                     # dependency audit, which needs the lockfile
 $env:DSH_FLOWUS_LIVE=1; node --test tests/flowus-live.test.js  # live smoke tests: 3
 ```
@@ -349,7 +350,7 @@ Distribution from a modified checkout:
 
 ```powershell
 npm pack --pack-destination "$env:USERPROFILE\.dsh\profiles\web"
-dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.0.tgz"
+dsh plugin --profile web add "file:./blksword-dsh-flowus-0.5.1.tgz"
 ```
 
 Formal publication is described under Releasing.
@@ -397,7 +398,7 @@ Pushing a `v*` tag publishes the GitHub release (see [.github/workflows/release.
 
 ```powershell
 git push origin main
-git push origin v0.5.0
+git push origin v0.5.1
 ```
 
 `dsh plugin add` is the only supported installation path: the loader resolves the package from the profile's `node_modules`, and the client half is served from the package's `exports["./client"]`.
